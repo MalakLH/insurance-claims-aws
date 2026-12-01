@@ -1,0 +1,20 @@
+[project]
+name = "insurance-claims-aws"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "boto3>=1.44.16",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]
+infra = [
+    "aws-cdk-lib>=2.278.0",
+    "constructs>=10.8.1",
+]
