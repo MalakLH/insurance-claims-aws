@@ -1,3 +1,60 @@
-.venv
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+
+# Testing and linting
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+.aws/
+credentials
+*.pem
+*.key
+
+# AWS CDK
+cdk.out/
+.cdk.staging/
+
+# IDE
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Datasets and generated artifacts
+data/raw/
+data/processed/
+data/generated/
+artifacts/
+outputs/
+
+# ML model weights
+*.pt
+*.pth
+*.onnx
+*.pkl
+*.joblib
+*.safetensors
+
+# Logs
+*.log
+logs/
+
+# Streamlit secrets
+.streamlit/secrets.toml

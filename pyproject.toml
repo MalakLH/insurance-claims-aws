@@ -18,3 +18,25 @@ infra = [
     "aws-cdk-lib>=2.278.0",
     "constructs>=10.8.1",
 ]
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+extend-exclude = ["cdk.out"]
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "F",
+    "I",
+    "UP",
+    "B",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: tests requiring external services",
+    "aws: tests requiring an active AWS account",
+]
