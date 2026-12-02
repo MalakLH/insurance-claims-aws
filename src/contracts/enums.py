@@ -34,3 +34,23 @@ class ProcessingStatus(StrEnum):
     SUCCESS = "success"
     PARTIAL = "partial"
     FAILED = "failed"
+
+
+class SeverityLevel(StrEnum):
+    LOW = "low"
+    MODERATE = "moderate"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class DecisionReason(StrEnum):
+    LOW_RISK = "low_risk"
+    HIGH_FRAUD_RISK = "high_fraud_risk"
+    HIGH_SEVERITY = "high_severity"
+    LOW_DOCUMENT_CONFIDENCE = "low_document_confidence"
+    LOW_VISION_CONFIDENCE = "low_vision_confidence"
+    MISSING_REQUIRED_FIELDS = "missing_required_fields"
+    DUPLICATE_IMAGE = "duplicate_image"
+    PROCESSING_FAILURE = "processing_failure"
+    INCOMPLETE_SCORING = "incomplete_scoring"
+    INCONSISTENT_INFORMATION = "inconsistent_information"
