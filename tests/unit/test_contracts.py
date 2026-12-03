@@ -141,13 +141,63 @@ def test_claim_rejects_duplicate_images(sample_document, sample_image):
         )
 
 
-def test_claim_rejects_non_pdf_document(sample_image):
-    with pytest.raises(ValidationError):
+@pytest.mark.parametrize(
+    "extension",
+    [".docx", ".txt", ".csv", ".exe", ".zip", ""],
+)
+def test_claim_rejects_unsupported_document(
+    sample_image,
+    extension,
+):
+    document = S3ObjectReference(
+        bucket="claims-bucket",
+        key=f"claims/CLM-001/documents/claim{extension}",
+    )
+
+    with pytest.raises(
+        ValidationError,
+        match="Claim document must be",
+    ):
         ClaimManifest(
-            claimant_id="USR-001",
-            document=sample_image,
+            claimant_id="USER-001",
+            document=document,
             images=[sample_image],
         )
+
+
+@pytest.mark.parametrize(
+    "extension",
+    [
+        ".pdf",
+        ".jpg",
+        ".jpeg",
+        ".png",
+        ".tif",
+        ".tiff",
+        ".PDF",
+        ".JPG",
+        ".JPEG",
+        ".PNG",
+        ".TIF",
+        ".TIFF",
+    ],
+)
+def test_claim_accepts_supported_document_formats(
+    sample_image,
+    extension,
+):
+    document = S3ObjectReference(
+        bucket="claims-bucket",
+        key=f"claims/CLM-001/documents/claim{extension}",
+    )
+
+    manifest = ClaimManifest(
+        claimant_id="USER-001",
+        document=document,
+        images=[sample_image],
+    )
+
+    assert manifest.document == document
 
 
 def test_claim_rejects_invalid_image(sample_document):
@@ -204,6 +254,68 @@ def test_document_rejects_invalid_confidence():
             status=ProcessingStatus.SUCCESS,
             field_confidences={"policy_number": 1.5},
         )
+
+
+def test_document_accepts_extended_fields():
+    fields = NormalizedClaimFields(
+        external_claim_number="EXT-001",
+        policy_number="POL-001",
+        claimant_name="Alex Morgan",
+        accident_date="2026-11-25",
+        date_reported="2026-11-27",
+        cause_of_loss="Rear-end collision",
+        vehicle_make="Toyota",
+        vehicle_model="Corolla",
+        vehicle_year=2021,
+        vehicle_color="Silver",
+        injuries_reported=False,
+    )
+
+    assert fields.external_claim_number == "EXT-001"
+    assert fields.date_reported.isoformat() == "2026-11-27"
+    assert fields.cause_of_loss == "Rear-end collision"
+    assert fields.vehicle_color == "Silver"
+    assert fields.injuries_reported is False
+
+
+def test_extended_document_fields_are_optional():
+    fields = NormalizedClaimFields()
+
+    assert fields.external_claim_number is None
+    assert fields.date_reported is None
+    assert fields.cause_of_loss is None
+    assert fields.vehicle_color is None
+    assert fields.injuries_reported is None
+
+
+def test_document_rejects_invalid_reporting_date():
+    with pytest.raises(ValidationError):
+        NormalizedClaimFields(
+            date_reported="not-a-date",
+        )
+
+
+def test_document_preserves_inconsistent_dates():
+    fields = NormalizedClaimFields(
+        accident_date="2026-11-25",
+        date_reported="2026-11-20",
+    )
+
+    assert fields.date_reported < fields.accident_date
+
+
+def test_extended_document_fields_json_roundtrip():
+    fields = NormalizedClaimFields(
+        external_claim_number="EXT-001",
+        date_reported="2026-11-27",
+        cause_of_loss="Hail damage",
+        vehicle_color="Blue",
+        injuries_reported=True,
+    )
+
+    restored = NormalizedClaimFields.model_validate_json(fields.model_dump_json())
+
+    assert restored == fields
 
 
 def test_bounding_box_area():

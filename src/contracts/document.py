@@ -18,12 +18,16 @@ NonNegativeFloat = Annotated[
 
 
 class NormalizedClaimFields(ContractModel):
+    external_claim_number: str | None = None
+
     policy_number: str | None = None
     claimant_name: str | None = None
 
     accident_date: date | None = None
+    date_reported: date | None = None
     accident_location: str | None = None
     accident_description: str | None = None
+    cause_of_loss: str | None = None
 
     vehicle_make: str | None = None
     vehicle_model: str | None = None
@@ -34,6 +38,7 @@ class NormalizedClaimFields(ContractModel):
         le=2100,
     )
 
+    vehicle_color: str | None = None
     registration_number: str | None = None
 
     claimed_amount: NonNegativeFloat | None = None
@@ -44,6 +49,7 @@ class NormalizedClaimFields(ContractModel):
 
     police_report_available: bool | None = None
     witness_available: bool | None = None
+    injuries_reported: bool | None = None
 
 
 class DocumentResult(ContractModel):

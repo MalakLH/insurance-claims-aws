@@ -37,8 +37,18 @@ class ClaimManifest(ContractModel):
 
     @model_validator(mode="after")
     def validate_files(self) -> Self:
-        if not self.document.key.lower().endswith(".pdf"):
-            raise ValueError("Claim document must be a PDF")
+
+        allowed_document_extensions = (
+            ".pdf",
+            ".jpg",
+            ".jpeg",
+            ".png",
+            ".tif",
+            ".tiff",
+        )
+
+        if not self.document.key.lower().endswith(allowed_document_extensions):
+            raise ValueError("Claim document must be a PDF, JPG, JPEG, PNG or TIFF")
 
         allowed_extensions = (".jpg", ".jpeg", ".png")
         seen = set()
