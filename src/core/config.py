@@ -17,16 +17,12 @@ class Settings(BaseSettings):
     project_name: str = "insurance-claims"
     environment: Literal["dev", "test", "prod"] = "dev"
 
-    log_level: Literal[
-        "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"
-    ] = "INFO"
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
     # AWS
     aws_profile: str | None = None
 
-    aws_default_region: Literal[
-        "us-east-1", "us-west-2"
-    ] = "us-east-1"
+    aws_default_region: Literal["us-east-1", "us-west-2"] = "us-east-1"
 
     # Storage
     claims_bucket: str = ""
