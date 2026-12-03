@@ -51,8 +51,14 @@ class DatasetConfig(ContractModel):
 
     @model_validator(mode="after")
     def validate_ratios(self):
-        if self.incomplete_ratio + self.inconsistent_ratio > 1:
-            raise ValueError("Combined scenario ratios cannot exceed 1")
+        if (
+            self.incomplete_ratio
+            + self.inconsistent_ratio
+            > 1
+        ):
+            raise ValueError(
+                "Combined scenario ratios cannot exceed 1"
+            )
 
         return self
 
@@ -70,7 +76,9 @@ class DatasetEntry(ContractModel):
 
     ground_truth_path: str
 
-    documents: list[DocumentArtifact] = Field(default_factory=list)
+    documents: list[DocumentArtifact] = Field(
+        default_factory=list
+    )
 
 
 class HandwrittenAssignment(ContractModel):
@@ -94,8 +102,9 @@ class DatasetManifest(ContractModel):
 
     blank_form_path: str | None = None
 
-    handwritten_assignments: list[HandwrittenAssignment] = Field(default_factory=list)
-
+    handwritten_assignments: list[
+        HandwrittenAssignment
+    ] = Field(default_factory=list)
 
 def calculate_sha256(path: Path) -> str:
     digest = hashlib.sha256()
@@ -139,7 +148,6 @@ def write_json(
 
     return path
 
-
 def prepare_handwritten_assignments(
     root: Path,
     config: DatasetConfig,
@@ -152,7 +160,9 @@ def prepare_handwritten_assignments(
 
     handwritten_root = root / "handwritten"
 
-    blank_form = generate_blank_form(handwritten_root / "blank_form.pdf")
+    blank_form = generate_blank_form(
+        handwritten_root / "blank_form.pdf"
+    )
 
     assignments = []
 
@@ -170,14 +180,18 @@ def prepare_handwritten_assignments(
 
         path = write_json(
             claim,
-            handwritten_root / "assignments" / f"{assignment_id}.json",
+            handwritten_root
+            / "assignments"
+            / f"{assignment_id}.json",
         )
 
         assignments.append(
             HandwrittenAssignment(
                 assignment_id=assignment_id,
                 claim_id=claim.claim_id,
-                ground_truth_path=(path.relative_to(root).as_posix()),
+                ground_truth_path=(
+                    path.relative_to(root).as_posix()
+                ),
             )
         )
 
@@ -185,7 +199,6 @@ def prepare_handwritten_assignments(
         blank_form.relative_to(root).as_posix(),
         assignments,
     )
-
 
 def build_dataset(
     output_dir: str | Path,
@@ -195,7 +208,8 @@ def build_dataset(
 
     if root.exists() and any(root.iterdir()):
         raise FileExistsError(
-            f"Output directory is not empty: {root}. Choose a new directory."
+            f"Output directory is not empty: {root}. "
+            "Choose a new directory."
         )
 
     root.mkdir(
@@ -216,7 +230,9 @@ def build_dataset(
         claims,
         start=1,
     ):
-        claim_dir = root / "claims" / claim.claim_id
+        claim_dir = (
+            root / "claims" / claim.claim_id
+        )
 
         ground_truth = write_json(
             claim,
@@ -239,14 +255,18 @@ def build_dataset(
         if config.generate_scans:
             clean_scan = generate_scanned_document(
                 pdf_path=digital_pdf,
-                output_path=(claim_dir / "scan_clean.pdf"),
+                output_path=(
+                    claim_dir / "scan_clean.pdf"
+                ),
                 quality="clean",
                 seed=config.seed + index,
             )
 
             degraded_scan = generate_scanned_document(
                 pdf_path=digital_pdf,
-                output_path=(claim_dir / "scan_degraded.jpg"),
+                output_path=(
+                    claim_dir / "scan_degraded.jpg"
+                ),
                 quality="degraded",
                 seed=config.seed + index,
             )
@@ -270,23 +290,41 @@ def build_dataset(
             DatasetEntry(
                 claim_id=claim.claim_id,
                 scenario=claim.scenario,
-                ground_truth_path=(ground_truth.relative_to(root).as_posix()),
+                ground_truth_path=(
+                    ground_truth
+                    .relative_to(root)
+                    .as_posix()
+                ),
                 documents=documents,
             )
         )
 
-    blank_form, assignments = prepare_handwritten_assignments(
-        root=root,
-        config=config,
+    blank_form, assignments = (
+        prepare_handwritten_assignments(
+            root=root,
+            config=config,
+        )
     )
 
     manifest = DatasetManifest(
         config=config,
         total_claims=len(claims),
-        total_documents=sum(len(entry.documents) for entry in entries),
-        scenario_counts=dict(Counter(claim.scenario for claim in claims)),
+        total_documents=sum(
+            len(entry.documents)
+            for entry in entries
+        ),
+        scenario_counts=dict(
+            Counter(
+                claim.scenario
+                for claim in claims
+            )
+        ),
         accident_counts=dict(
-            Counter(claim.fields.cause_of_loss or "unknown" for claim in claims)
+            Counter(
+                claim.fields.cause_of_loss
+                or "unknown"
+                for claim in claims
+            )
         ),
         entries=entries,
         blank_form_path=blank_form,
@@ -299,3 +337,4 @@ def build_dataset(
     )
 
     return manifest
+
