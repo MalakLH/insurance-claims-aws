@@ -45,33 +45,20 @@ EMPTY_VALUES = {
 
 
 class NormalizationResult(ContractModel):
-    fields: NormalizedClaimFields = Field(
-        default_factory=NormalizedClaimFields
-    )
+    fields: NormalizedClaimFields = Field(default_factory=NormalizedClaimFields)
 
-    field_confidences: dict[
-        str, ConfidenceScore
-    ] = Field(default_factory=dict)
+    field_confidences: dict[str, ConfidenceScore] = Field(default_factory=dict)
 
-    selected_sources: dict[
-        str, Literal["form", "query"]
-    ] = Field(default_factory=dict)
+    selected_sources: dict[str, Literal["form", "query"]] = Field(default_factory=dict)
 
-    missing_fields: list[str] = Field(
-        default_factory=list
-    )
+    missing_fields: list[str] = Field(default_factory=list)
 
-    conflicting_fields: list[str] = Field(
-        default_factory=list
-    )
+    conflicting_fields: list[str] = Field(default_factory=list)
 
-    invalid_fields: list[str] = Field(
-        default_factory=list
-    )
+    invalid_fields: list[str] = Field(default_factory=list)
 
-    warnings: list[str] = Field(
-        default_factory=list
-    )
+    warnings: list[str] = Field(default_factory=list)
+
 
 def normalize_date(value: str) -> date:
     formats = (
@@ -93,6 +80,7 @@ def normalize_date(value: str) -> date:
 
     raise ValueError("Unsupported or invalid date")
 
+
 def normalize_amount(value: str) -> float:
     value = value.strip()
 
@@ -107,6 +95,7 @@ def normalize_amount(value: str) -> float:
 
     return float(value.replace(",", ""))
 
+
 def normalize_boolean(value: str) -> bool:
     normalized = value.strip().casefold()
 
@@ -117,6 +106,7 @@ def normalize_boolean(value: str) -> bool:
         return False
 
     raise ValueError("Invalid boolean value")
+
 
 def normalize_field_value(
     field_name: str,
@@ -152,27 +142,21 @@ def normalize_field_value(
 
     return value
 
+
 def candidate_priority(
     candidate: ExtractedField,
 ) -> tuple[float, int]:
-    confidence = (
-        candidate.confidence
-        if candidate.confidence is not None
-        else -1.0
-    )
+    confidence = candidate.confidence if candidate.confidence is not None else -1.0
 
-    source_priority = (
-        1 if candidate.source == "query" else 0
-    )
+    source_priority = 1 if candidate.source == "query" else 0
 
     return confidence, source_priority
+
 
 def normalize_textract_result(
     parsed: ParsedTextractResult,
 ) -> NormalizationResult:
-    grouped: dict[
-        str, list[ExtractedField]
-    ] = defaultdict(list)
+    grouped: dict[str, list[ExtractedField]] = defaultdict(list)
 
     warnings = list(parsed.warnings)
 
@@ -180,19 +164,14 @@ def normalize_textract_result(
         if candidate.source == "query":
             field_name = (
                 candidate.field_name
-                if candidate.field_name
-                in NormalizedClaimFields.model_fields
+                if candidate.field_name in NormalizedClaimFields.model_fields
                 else None
             )
         else:
-            field_name = resolve_field_name(
-                candidate.field_name
-            )
+            field_name = resolve_field_name(candidate.field_name)
 
         if field_name is None:
-            warnings.append(
-                f"Unmapped field: {candidate.field_name}"
-            )
+            warnings.append(f"Unmapped field: {candidate.field_name}")
             continue
 
         grouped[field_name].append(candidate)
@@ -217,10 +196,8 @@ def normalize_textract_result(
                 if normalized is None:
                     continue
 
-                validated = (
-                    NormalizedClaimFields.model_validate(
-                        {field_name: normalized}
-                    )
+                validated = NormalizedClaimFields.model_validate(
+                    {field_name: normalized}
                 )
 
                 normalized = getattr(
@@ -232,54 +209,37 @@ def normalize_textract_result(
                 invalid_fields.append(field_name)
 
                 warnings.append(
-                    f"Invalid value for {field_name} "
-                    f"from {candidate.source}"
+                    f"Invalid value for {field_name} from {candidate.source}"
                 )
                 continue
 
-            valid_candidates.append(
-                (candidate, normalized)
-            )
+            valid_candidates.append((candidate, normalized))
 
         if not valid_candidates:
             continue
 
-        distinct_values = {
-            normalized
-            for _, normalized in valid_candidates
-        }
+        distinct_values = {normalized for _, normalized in valid_candidates}
 
         if len(distinct_values) > 1:
             conflicting_fields.append(field_name)
 
-            warnings.append(
-                f"Conflicting values for {field_name}"
-            )
+            warnings.append(f"Conflicting values for {field_name}")
 
         selected, normalized = max(
             valid_candidates,
-            key=lambda item: candidate_priority(
-                item[0]
-            ),
+            key=lambda item: candidate_priority(item[0]),
         )
 
         values[field_name] = normalized
         sources[field_name] = selected.source
 
         if selected.confidence is not None:
-            confidences[field_name] = (
-                selected.confidence
-            )
+            confidences[field_name] = selected.confidence
 
-    fields = NormalizedClaimFields.model_validate(
-        values
-    )
+    fields = NormalizedClaimFields.model_validate(values)
 
     missing_fields = [
-        field_name
-        for field_name, value
-        in fields.model_dump().items()
-        if value is None
+        field_name for field_name, value in fields.model_dump().items() if value is None
     ]
 
     return NormalizationResult(
@@ -287,11 +247,7 @@ def normalize_textract_result(
         field_confidences=confidences,
         selected_sources=sources,
         missing_fields=missing_fields,
-        conflicting_fields=sorted(
-            set(conflicting_fields)
-        ),
-        invalid_fields=sorted(
-            set(invalid_fields)
-        ),
+        conflicting_fields=sorted(set(conflicting_fields)),
+        invalid_fields=sorted(set(invalid_fields)),
         warnings=list(dict.fromkeys(warnings)),
     )

@@ -51,7 +51,4 @@ def resolve_field_name(label: str) -> str | None:
 
     normalized = normalize_label(label)
 
-    return (
-        FORM_FIELD_MAPPING.get(normalized)
-        or FIELD_ALIASES.get(normalized)
-    )
+    return FORM_FIELD_MAPPING.get(normalized) or FIELD_ALIASES.get(normalized)
