@@ -1,0 +1,33 @@
+{
+  "id": "FEAT-004",
+  "type": "test",
+  "description": "Create comprehensive unit tests in tests/unit/test_scoring.py covering severity scoring, fraud scoring, and combined service with fixtures for VisionResult, NormalizedClaimFields, and expected outputs; verify contract compliance and edge cases (empty inputs, missing fields, invalid data)",
+  "status": "completed",
+  "steps": [
+    "Create tests/unit/test_scoring.py with pytest imports and fixtures: fixture sample_vision_result() that returns VisionResult with claim_id='test-001', status=ProcessingStatus.SUCCESS, model_version='yolov8n', images=[ImageAnalysisResult with 2 DamageDetection objects with known bounding boxes and damage types], overall_confidence=0.85",
+    "Add fixture sample_normalized_fields() that returns NormalizedClaimFields with policy_number='PLC123', claimant_name='Test Claimant', accident_date=date(2024,1,15), date_reported=date(2024,1,18), accident_location='Test City', accident_description='Rear-end collision', cause_of_loss='Collision', vehicle_make='Toyota', vehicle_model='Camry', vehicle_year=2020, registration_number='ABC123', claimed_amount=5000.0, currency='USD', police_report_available=True, witness_available=False, injuries_reported=False",
+    "Add fixture empty_vision_result() that returns VisionResult with no images, to test edge case handling",
+    "Implement test_score_visual_severity_with_detections(sample_vision_result) that: (1) calls severity.score_visual_severity, (2) asserts result is SeverityResult instance, (3) asserts score is float in [0, 1], (4) asserts level is SeverityLevel enum member, (5) asserts model_version == 'heuristic_v1', (6) asserts method == 'heuristic', (7) asserts explanations is non-empty list",
+    "Implement test_score_visual_severity_empty(empty_vision_result) that: (1) calls severity.score_visual_severity with empty VisionResult, (2) asserts score == 0.0, (3) asserts level == SeverityLevel.LOW",
+    "Implement test_score_visual_severity_contract_validation(sample_vision_result) that: (1) calls severity.score_visual_severity, (2) calls SeverityResult.model_validate(result.model_dump()), (3) asserts no ValidationError raised (proves contract compliance)",
+    "Implement test_score_fraud_success(sample_normalized_fields, sample_vision_result) that: (1) calls fraud.score_fraud, (2) asserts result is FraudResult instance, (3) asserts score in [0, 1], (4) asserts confidence in [0, 1], (5) asserts model_version == 'xgb_v1', (6) asserts risk_factors is list of strings with length <= 5, (7) asserts each risk_factor is non-empty string",
+    "Implement test_score_fraud_contract_validation(sample_normalized_fields, sample_vision_result) that: (1) calls fraud.score_fraud, (2) calls FraudResult.model_validate(result.model_dump()), (3) asserts no ValidationError",
+    "Implement test_score_claim_success(sample_normalized_fields, sample_vision_result) that: (1) calls service.score_claim with claim_id='test-claim-001', (2) asserts result is ScoringResult instance, (3) asserts status == ProcessingStatus.SUCCESS, (4) asserts severity is not None, (5) asserts fraud is not None, (6) asserts processing_time_ms > 0, (7) asserts schema_version == '1.0'",
+    "Implement test_score_claim_contract_validation(sample_normalized_fields, sample_vision_result) that: (1) calls service.score_claim, (2) calls ScoringResult.model_validate(result.model_dump()), (3) asserts no ValidationError (this is the ultimate integration contract test)",
+    "Add test_severity_level_mapping() that tests map_severity_level function with known scores: 0.0 -> LOW, 0.14 -> LOW, 0.15 -> MODERATE, 0.34 -> MODERATE, 0.35 -> HIGH, 0.59 -> HIGH, 0.60 -> CRITICAL, 1.0 -> CRITICAL",
+    "Add test_overlap_aware_severity() that constructs VisionResult with 2 overlapping bounding boxes with same damage type and asserts score < 2 * (score with single box), proving overlap is handled correctly"
+  ],
+  "acceptance_criteria": [
+    "All tests in tests/unit/test_scoring.py pass with pytest",
+    "Tests cover happy path, edge cases (empty inputs), and contract validation for all three modules (severity, fraud, service)",
+    "Contract validation tests prove that all returned objects pass Pydantic .model_validate() without errors",
+    "Overlap test proves that overlapping detections do not double-count damage area",
+    "Tests are independent (can run in any order) and use fixtures for reusable test data"
+  ],
+  "verification": [
+    "Run pytest tests/unit/test_scoring.py -v and verify all tests pass",
+    "Run pytest tests/unit/test_scoring.py --cov=src/scoring --cov-report=term-missing and verify coverage >= 85% for src/scoring/"
+  ],
+  "blocked_reason": null,
+  "findings": "All 29 tests pass successfully. Coverage for src/scoring/ is 85% (severity.py: 100%, fraud.py: 84%, service.py: 70%, __init__.py: 100%). Contract validation tests confirm all scoring modules return Pydantic-compliant results. Overlap-aware severity scoring correctly handles overlapping bounding boxes without double-counting area. All fixtures (sample_vision_result, sample_normalized_fields, empty_vision_result) are properly defined and reusable across tests."
+}

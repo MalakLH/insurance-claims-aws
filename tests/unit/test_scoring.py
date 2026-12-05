@@ -22,6 +22,93 @@ from src.scoring.severity import (
 )
 
 
+# ========== Fixtures ==========
+
+
+@pytest.fixture
+def sample_vision_result():
+    """
+    Fixture: VisionResult with claim_id='test-001', status=SUCCESS,
+    model_version='yolov8n', 2 DamageDetection objects with known bounding boxes.
+    """
+    return VisionResult(
+        claim_id="test-001",
+        status=ProcessingStatus.SUCCESS,
+        model_version="yolov8n",
+        images=[
+            ImageAnalysisResult(
+                image=S3ObjectReference(
+                    bucket="test-bucket",
+                    key="damage-001.jpg",
+                ),
+                status=ProcessingStatus.SUCCESS,
+                detections=[
+                    DamageDetection(
+                        damage_type=DamageType.DENT,
+                        confidence=0.85,
+                        bounding_box=BoundingBox(
+                            x_min=0.2,
+                            y_min=0.3,
+                            x_max=0.5,
+                            y_max=0.6,
+                        ),
+                    ),
+                    DamageDetection(
+                        damage_type=DamageType.SCRATCH,
+                        confidence=0.75,
+                        bounding_box=BoundingBox(
+                            x_min=0.6,
+                            y_min=0.4,
+                            x_max=0.8,
+                            y_max=0.7,
+                        ),
+                    ),
+                ],
+            )
+        ],
+        overall_confidence=0.85,
+    )
+
+
+@pytest.fixture
+def sample_normalized_fields():
+    """
+    Fixture: NormalizedClaimFields with complete sample data for testing.
+    """
+    return NormalizedClaimFields(
+        policy_number="PLC123",
+        claimant_name="Test Claimant",
+        accident_date=date(2024, 1, 15),
+        date_reported=date(2024, 1, 18),
+        accident_location="Test City",
+        accident_description="Rear-end collision",
+        cause_of_loss="Collision",
+        vehicle_make="Toyota",
+        vehicle_model="Camry",
+        vehicle_year=2020,
+        registration_number="ABC123",
+        claimed_amount=5000.0,
+        currency="USD",
+        police_report_available=True,
+        witness_available=False,
+        injuries_reported=False,
+    )
+
+
+@pytest.fixture
+def empty_vision_result():
+    """
+    Fixture: VisionResult with no images, to test edge case handling.
+    """
+    return VisionResult(
+        claim_id="test-empty",
+        status=ProcessingStatus.SUCCESS,
+        model_version="yolov8n",
+        images=[],
+        overall_confidence=0.0,
+    )
+
+
 class TestSeverityScoring:
     """Test suite for overlap-aware visual severity scoring."""
 
@@ -867,3 +954,296 @@ class TestScoringService:
         # Processing time should be measured
         assert result.processing_time_ms > 0
         assert result.processing_time_ms < 60000  # Should be under 1 minute
+
+
+# ========== FEAT-004 Required Tests (Using Fixtures) ==========
+
+
+def test_score_visual_severity_with_detections(sample_vision_result):
+    """
+    Test score_visual_severity with sample_vision_result fixture.
+    Verifies result is SeverityResult, score in [0,1], level is SeverityLevel enum,
+    model_version='heuristic_v1', method='heuristic', explanations non-empty.
+    """
+    result = score_visual_severity(sample_vision_result)
+
+    # (1) Assert result is SeverityResult instance
+    from src.contracts.scoring import SeverityResult
+
+    assert isinstance(result, SeverityResult)
+
+    # (2) Assert score is float in [0, 1]
+    assert isinstance(result.score, float)
+    assert 0.0 <= result.score <= 1.0
+
+    # (3) Assert level is SeverityLevel enum member
+    assert isinstance(result.level, SeverityLevel)
+
+    # (4) Assert model_version == 'heuristic_v1'
+    assert result.model_version == "heuristic_v1"
+
+    # (5) Assert method == 'heuristic'
+    assert result.method == "heuristic"
+
+    # (6) Assert explanations is non-empty list
+    assert isinstance(result.explanations, list)
+    assert len(result.explanations) > 0
+
+
+def test_score_visual_severity_empty(empty_vision_result):
+    """
+    Test score_visual_severity with empty VisionResult.
+    Verifies score == 0.0 and level == SeverityLevel.LOW.
+    """
+    result = score_visual_severity(empty_vision_result)
+
+    # (1) Assert score == 0.0
+    assert result.score == 0.0
+
+    # (2) Assert level == SeverityLevel.LOW
+    assert result.level == SeverityLevel.LOW
+
+
+def test_score_visual_severity_contract_validation(sample_vision_result):
+    """
+    Test that score_visual_severity result passes Pydantic validation.
+    Verifies no ValidationError raised (proves contract compliance).
+    """
+    result = score_visual_severity(sample_vision_result)
+
+    # (1) Call severity.score_visual_severity
+    # (2) Call SeverityResult.model_validate(result.model_dump())
+    from src.contracts.scoring import SeverityResult
+
+    validated = SeverityResult.model_validate(result.model_dump())
+
+    # (3) Assert no ValidationError raised (proves contract compliance)
+    assert validated is not None
+    assert validated.score == result.score
+    assert validated.level == result.level
+
+
+def test_score_fraud_success(sample_normalized_fields, sample_vision_result):
+    """
+    Test score_fraud with valid inputs.
+    Verifies result is FraudResult, score in [0,1], confidence in [0,1],
+    model_version='xgb_v1', risk_factors is list with length <= 5,
+    each risk_factor is non-empty string.
+    """
+    result = score_fraud(sample_normalized_fields, sample_vision_result)
+
+    # (1) Assert result is FraudResult instance
+    from src.contracts.scoring import FraudResult
+
+    assert isinstance(result, FraudResult)
+
+    # (2) Assert score in [0, 1]
+    assert isinstance(result.score, float)
+    assert 0.0 <= result.score <= 1.0
+
+    # (3) Assert confidence in [0, 1]
+    assert isinstance(result.confidence, float)
+    assert 0.0 <= result.confidence <= 1.0
+
+    # (4) Assert model_version == 'xgb_v1'
+    assert result.model_version == "xgb_v1"
+
+    # (5) Assert risk_factors is list of strings with length <= 5
+    assert isinstance(result.risk_factors, list)
+    assert len(result.risk_factors) <= 5
+
+    # (6) Assert each risk_factor is non-empty string
+    for risk_factor in result.risk_factors:
+        assert isinstance(risk_factor, str)
+        assert len(risk_factor) > 0
+
+
+def test_score_fraud_contract_validation(sample_normalized_fields, sample_vision_result):
+    """
+    Test that score_fraud result passes Pydantic validation.
+    Verifies no ValidationError raised (proves contract compliance).
+    """
+    result = score_fraud(sample_normalized_fields, sample_vision_result)
+
+    # (1) Call fraud.score_fraud
+    # (2) Call FraudResult.model_validate(result.model_dump())
+    from src.contracts.scoring import FraudResult
+
+    validated = FraudResult.model_validate(result.model_dump())
+
+    # (3) Assert no ValidationError
+    assert validated is not None
+    assert validated.score == result.score
+    assert validated.model_version == result.model_version
+
+
+def test_score_claim_success(sample_normalized_fields, sample_vision_result):
+    """
+    Test score_claim with valid inputs (uses fixtures).
+    Verifies result is ScoringResult, status=SUCCESS, severity not None,
+    fraud not None, processing_time_ms > 0, schema_version='1.0'.
+    """
+    result = score_claim(
+        normalized_fields=sample_normalized_fields,
+        vision_result=sample_vision_result,
+        claim_id="test-claim-001",
+    )
+
+    # (1) Assert result is ScoringResult instance
+    from src.contracts.scoring import ScoringResult
+
+    assert isinstance(result, ScoringResult)
+
+    # (2) Assert status == ProcessingStatus.SUCCESS
+    assert result.status == ProcessingStatus.SUCCESS
+
+    # (3) Assert severity is not None
+    assert result.severity is not None
+
+    # (4) Assert fraud is not None
+    assert result.fraud is not None
+
+    # (5) Assert processing_time_ms > 0
+    assert result.processing_time_ms > 0
+
+    # (6) Assert schema_version == '1.0'
+    assert result.schema_version == "1.0"
+
+
+def test_score_claim_contract_validation(sample_normalized_fields, sample_vision_result):
+    """
+    Test that score_claim result passes Pydantic validation.
+    This is the ultimate integration contract test.
+    """
+    result = score_claim(
+        normalized_fields=sample_normalized_fields,
+        vision_result=sample_vision_result,
+        claim_id="test-claim-002",
+    )
+
+    # (1) Call service.score_claim
+    # (2) Call ScoringResult.model_validate(result.model_dump())
+    from src.contracts.scoring import ScoringResult
+
+    validated = ScoringResult.model_validate(result.model_dump())
+
+    # (3) Assert no ValidationError (this is the ultimate integration contract test)
+    assert validated is not None
+    assert validated.claim_id == result.claim_id
+    assert validated.status == result.status
+    assert validated.severity is not None
+    assert validated.fraud is not None
+
+
+def test_severity_level_mapping():
+    """
+    Test map_severity_level function with known scores.
+    Tests boundary conditions: 0.0->LOW, 0.14->LOW, 0.15->MODERATE, etc.
+    """
+    # Test LOW range: [0.0, 0.15)
+    assert map_severity_level(0.0) == SeverityLevel.LOW
+    assert map_severity_level(0.14) == SeverityLevel.LOW
+
+    # Test MODERATE range: [0.15, 0.35)
+    assert map_severity_level(0.15) == SeverityLevel.MODERATE
+    assert map_severity_level(0.34) == SeverityLevel.MODERATE
+
+    # Test HIGH range: [0.35, 0.60)
+    assert map_severity_level(0.35) == SeverityLevel.HIGH
+    assert map_severity_level(0.59) == SeverityLevel.HIGH
+
+    # Test CRITICAL range: [0.60, 1.0]
+    assert map_severity_level(0.60) == SeverityLevel.CRITICAL
+    assert map_severity_level(1.0) == SeverityLevel.CRITICAL
+
+
+def test_overlap_aware_severity():
+    """
+    Test that overlapping bounding boxes with same damage type don't double-count area.
+    Constructs VisionResult with 2 overlapping boxes and asserts
+    score < 2 * (score with single box).
+    """
+    # Create single-box VisionResult
+    single_box_result = VisionResult(
+        claim_id="overlap-test-single",
+        status=ProcessingStatus.SUCCESS,
+        model_version="yolov8n",
+        images=[
+            ImageAnalysisResult(
+                image=S3ObjectReference(
+                    bucket="test-bucket",
+                    key="single.jpg",
+                ),
+                status=ProcessingStatus.SUCCESS,
+                detections=[
+                    DamageDetection(
+                        damage_type=DamageType.SCRATCH,
+                        confidence=0.80,
+                        bounding_box=BoundingBox(
+                            x_min=0.3,
+                            y_min=0.3,
+                            x_max=0.5,
+                            y_max=0.5,
+                        ),
+                    ),
+                ],
+            )
+        ],
+        overall_confidence=0.80,
+    )
+
+    # Create overlapping-boxes VisionResult (same box twice)
+    overlapping_result = VisionResult(
+        claim_id="overlap-test-double",
+        status=ProcessingStatus.SUCCESS,
+        model_version="yolov8n",
+        images=[
+            ImageAnalysisResult(
+                image=S3ObjectReference(
+                    bucket="test-bucket",
+                    key="overlap.jpg",
+                ),
+                status=ProcessingStatus.SUCCESS,
+                detections=[
+                    DamageDetection(
+                        damage_type=DamageType.SCRATCH,
+                        confidence=0.80,
+                        bounding_box=BoundingBox(
+                            x_min=0.3,
+                            y_min=0.3,
+                            x_max=0.5,
+                            y_max=0.5,
+                        ),
+                    ),
+                    DamageDetection(
+                        damage_type=DamageType.SCRATCH,
+                        confidence=0.80,
+                        bounding_box=BoundingBox(
+                            x_min=0.3,
+                            y_min=0.3,
+                            x_max=0.5,
+                            y_max=0.5,
+                        ),
+                    ),
+                ],
+            )
+        ],
+        overall_confidence=0.80,
+    )
+
+    # Compute scores
+    score_single = compute_overlap_aware_severity(single_box_result)
+    score_overlap = compute_overlap_aware_severity(overlapping_result)
+
+    # Assert overlapping score < 2 * single score (proves overlap is handled)
+    assert score_overlap < 2 * score_single, (
+        f"Overlapping boxes doubled the score! "
+        f"Single: {score_single:.4f}, Overlap: {score_overlap:.4f}, "
+        f"Expected overlap < {2 * score_single:.4f}"
+    )
+
+    # In fact, they should be nearly equal since they occupy the same cells
+    assert abs(score_overlap - score_single) < 0.01, (
+        f"Overlapping identical boxes should have nearly same score. "
+        f"Single: {score_single:.4f}, Overlap: {score_overlap:.4f}"
+    )
