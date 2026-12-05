@@ -1,0 +1,52 @@
+[project]
+name = "insurance-claims-aws"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "boto3>=1.44.16",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+    "reportlab>=5.1.3",
+]
+
+[dependency-groups]
+dev = [
+    "huggingface-hub>=2.5.0",
+    "joblib>=1.4.0",
+    "pillow>=13.0.0",
+    "pymupdf>=2.2",
+    "pypdf>=7.2.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "reportlab>=5.1.3",
+    "ruff>=0.17.6",
+    "scikit-learn>=1.6.0",
+    "shap>=0.47.0",
+    "xgboost>=2.1.0",
+]
+infra = [
+    "aws-cdk-lib>=2.278.0",
+    "constructs>=10.8.1",
+]
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+extend-exclude = ["cdk.out"]
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "F",
+    "I",
+    "UP",
+    "B",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: tests requiring external services",
+    "aws: tests requiring an active AWS account",
+]
