@@ -23,6 +23,7 @@ class TextractClient:
     def start_analysis(
         self,
         document: S3ObjectReference,
+        client_request_token: str | None = None,
     ) -> str:
         """Submit an S3 document for asynchronous analysis."""
         s3_object = {
@@ -33,12 +34,17 @@ class TextractClient:
         if document.version_id:
             s3_object["Version"] = document.version_id
 
-        response = self.client.start_document_analysis(
-            DocumentLocation={
+        parameters = {
+            "DocumentLocation": {
                 "S3Object": s3_object,
             },
             **build_analysis_options(),
-        )
+        }
+
+        if client_request_token is not None:
+            parameters["ClientRequestToken"] = client_request_token
+
+        response = self.client.start_document_analysis(**parameters)
 
         return response["JobId"]
 
