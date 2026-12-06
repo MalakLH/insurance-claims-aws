@@ -26,8 +26,6 @@ The recommended development environment is Windows, Git Bash and VS Code.
 | Ollama (`qwen3:4b`) | Local generative AI functionality |
 | Streamlit | Local application and review interface |
 
-No WSL or Kubernetes setup is required for this project.
-
 Each teammate uses their own AWS Academy Learner Lab account and credentials. Use `us-east-1` for development and the final integrated deployment.
 
 Never share AWS credentials or hardcode account IDs, resource names or secrets in source code.
