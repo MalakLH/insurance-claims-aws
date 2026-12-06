@@ -194,8 +194,13 @@ def create_endpoint(sagemaker_client, endpoint_name: str, config_name: str):
 
 def configure_autoscaling(
     endpoint_name: str, region: str, min_capacity: int = 0, max_capacity: int = 1
-):
-    """Configure Application Auto Scaling for scale-to-zero."""
+) -> bool:
+    """
+    Configure Application Auto Scaling for scale-to-zero.
+    
+    Returns:
+        True if autoscaling was configured successfully, False otherwise
+    """
     autoscaling = boto3.client("application-autoscaling", region_name=region)
     resource_id = f"endpoint/{endpoint_name}/variant/AllTraffic"
 
@@ -242,11 +247,14 @@ def configure_autoscaling(
             },
         )
         print(f"✓ Created autoscaling policy: {policy_name}")
+        return True
     except ClientError as e:
         if "already exists" in str(e).lower():
             print(f"✓ Autoscaling policy already exists: {policy_name}")
+            return True
         else:
-            print(f"⚠ Warning: Failed to create autoscaling policy: {e}")
+            print(f"✗ Failed to create autoscaling policy: {e}")
+            raise
 
 
 def test_endpoint(

@@ -338,6 +338,99 @@ def test_damage_detector_detect():
             )
 
 
+def test_synthetic_s3_reference_warning_for_bytes():
+    """Test that raw bytes input generates synthetic S3 reference warning."""
+    with patch("src.vision.detector.load_model") as mock_load:
+        mock_model = Mock()
+        mock_model.predict.return_value = [
+            Mock(orig_shape=(100, 100), boxes=None)
+        ]
+        mock_load.return_value = mock_model
+
+        result = detect_damage(
+            claim_id="test-bytes-001",
+            image_sources=[b"fake_jpeg_data"],
+            model=mock_model,
+        )
+
+        assert result.status == ProcessingStatus.SUCCESS
+        assert len(result.images) == 1
+        assert result.images[0].image.bucket == "local"
+        assert result.images[0].image.key == "bytes_test-bytes-001_0"
+        assert any(
+            "synthetic" in warning.lower()
+            for warning in result.images[0].warnings
+        )
+
+
+def test_synthetic_s3_reference_warning_for_local_file():
+    """Test that local file paths generate synthetic S3 reference warning."""
+    with patch("src.vision.detector.load_model") as mock_load:
+        with patch("pathlib.Path.resolve") as mock_resolve:
+            mock_resolve.return_value = "C:\\absolute\\path\\test.jpg"
+            mock_model = Mock()
+            mock_model.predict.return_value = [
+                Mock(orig_shape=(100, 100), boxes=None)
+            ]
+            mock_load.return_value = mock_model
+
+            result = detect_damage(
+                claim_id="test-local-001",
+                image_sources=["test.jpg"],
+                model=mock_model,
+            )
+
+            assert result.status == ProcessingStatus.SUCCESS
+            assert len(result.images) == 1
+            assert result.images[0].image.bucket == "local"
+            assert any(
+                "synthetic" in warning.lower()
+                for warning in result.images[0].warnings
+            )
+
+
+def test_temp_file_cleanup_on_error():
+    """Test that temp files are cleaned up even when processing fails."""
+    import tempfile
+    
+    with patch("src.vision.detector.load_model") as mock_load:
+        mock_model = Mock()
+        # Mock predict to raise an exception
+        mock_model.predict.side_effect = RuntimeError("YOLO inference failed")
+        mock_load.return_value = mock_model
+
+        created_files = []
+        original_tempfile = tempfile.NamedTemporaryFile
+        
+        def track_tempfile(*args, **kwargs):
+            temp = original_tempfile(*args, **kwargs)
+            created_files.append(temp.name)
+            return temp
+        
+        with patch("tempfile.NamedTemporaryFile", side_effect=track_tempfile):
+            result = detect_damage(
+                claim_id="test-cleanup",
+                image_sources=[b"fake_jpeg_data"],
+                model=mock_model,
+            )
+
+            # Verify result shows failure
+            assert result.status == ProcessingStatus.FAILED
+            assert len(result.images) == 1
+            assert result.images[0].status == ProcessingStatus.FAILED
+            
+            # Verify temp file was cleaned up
+            for temp_path in created_files:
+                assert not os.path.exists(temp_path), f"Temp file leaked: {temp_path}"
+
+
+def test_bounding_box_area_property():
+    """Test that BoundingBox.area property computes correctly."""
+    bbox = BoundingBox(x_min=0.2, y_min=0.3, x_max=0.7, y_max=0.8)
+    expected_area = (0.7 - 0.2) * (0.8 - 0.3)
+    assert abs(bbox.area - expected_area) < 1e-6
+
+
 # Smoke test (skipped by default)
 @pytest.mark.skipif(
     os.environ.get("RUN_SMOKE_TEST") != "1",

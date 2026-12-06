@@ -151,13 +151,14 @@ def detect_damage(
 
     image_results: list[ImageAnalysisResult] = []
 
-    for source in image_sources:
+    for image_idx, source in enumerate(image_sources):
+        temp_file = None
         try:
             # Determine source type and prepare for inference
-            temp_file = None
             inference_path = None
             bucket = "local"
             key = ""
+            is_synthetic_ref = False
 
             if isinstance(source, bytes):
                 # Raw image bytes - write to temp file
@@ -167,7 +168,8 @@ def detect_damage(
                 temp_file.write(source)
                 temp_file.close()
                 inference_path = temp_file.name
-                key = f"bytes_{len(source)}"
+                key = f"bytes_{claim_id}_{image_idx}"
+                is_synthetic_ref = True
 
             elif isinstance(source, str):
                 if source.startswith("s3://"):
@@ -184,7 +186,9 @@ def detect_damage(
                     # Local file path
                     inference_path = source
                     bucket = "local"
-                    key = source
+                    # Use absolute path for local files
+                    key = str(Path(source).resolve())
+                    is_synthetic_ref = True
 
             else:
                 logger.error(f"Unsupported source type: {type(source)}")
@@ -262,41 +266,57 @@ def detect_damage(
                         detections.append(detection)
 
             # Create image result
+            image_warnings = []
+            if is_synthetic_ref:
+                image_warnings.append(
+                    "Image processed from local source, S3 reference is synthetic"
+                )
+            
             image_result = ImageAnalysisResult(
                 image=S3ObjectReference(bucket=bucket, key=key),
                 status=ProcessingStatus.SUCCESS,
                 detections=detections,
+                warnings=image_warnings,
             )
             image_results.append(image_result)
-
-            # Clean up temp file
-            if temp_file is not None:
-                try:
-                    os.unlink(temp_file.name)
-                except Exception as e:
-                    logger.warning(f"Failed to delete temp file: {e}")
 
         except Exception as e:
             logger.error(f"Failed to process image: {e}")
             # Add failed image result
             try:
+                is_synthetic_ref = False
                 if isinstance(source, str) and source.startswith("s3://"):
                     bucket, key = parse_s3_uri(source)
                 elif isinstance(source, str):
-                    bucket, key = "local", source
+                    bucket, key = "local", str(Path(source).resolve())
+                    is_synthetic_ref = True
                 else:
-                    bucket, key = "local", f"bytes_{len(source)}"
+                    bucket, key = "local", f"bytes_{claim_id}_{image_idx}"
+                    is_synthetic_ref = True
+
+                failure_warnings = [str(e)]
+                if is_synthetic_ref:
+                    failure_warnings.append(
+                        "Image processed from local source, S3 reference is synthetic"
+                    )
 
                 image_results.append(
                     ImageAnalysisResult(
                         image=S3ObjectReference(bucket=bucket, key=key),
                         status=ProcessingStatus.FAILED,
                         detections=[],
-                        warnings=[str(e)],
+                        warnings=failure_warnings,
                     )
                 )
             except Exception:
                 pass
+        finally:
+            # Clean up temp file in all cases (success, failure, or error)
+            if temp_file is not None:
+                try:
+                    os.unlink(temp_file.name)
+                except Exception as e:
+                    logger.warning(f"Failed to delete temp file: {e}")
 
     # Compute overall confidence
     all_confidences = [
