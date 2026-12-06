@@ -410,7 +410,10 @@ def main():
         create_endpoint(sagemaker_client, args.endpoint_name, config_name)
 
         print("\n=== Auto Scaling Configuration ===")
-        configure_autoscaling(args.endpoint_name, region, min_capacity=0, max_capacity=1)
+        autoscaling_success = configure_autoscaling(args.endpoint_name, region, min_capacity=0, max_capacity=1)
+        if not autoscaling_success:
+            print("⚠ Warning: Autoscaling configuration returned False")
+
 
         # Test endpoint if requested
         if args.test_image:

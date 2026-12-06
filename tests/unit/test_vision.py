@@ -425,10 +425,77 @@ def test_temp_file_cleanup_on_error():
 
 
 def test_bounding_box_area_property():
-    """Test that BoundingBox.area property computes correctly."""
+    """
+    Test that BoundingBox.area property computes correctly.
+    
+    The area property is available for future filtering/weighting logic
+    (e.g., filtering tiny boxes, weighting severity by damaged area).
+    """
     bbox = BoundingBox(x_min=0.2, y_min=0.3, x_max=0.7, y_max=0.8)
     expected_area = (0.7 - 0.2) * (0.8 - 0.3)
     assert abs(bbox.area - expected_area) < 1e-6
+
+
+def test_s3_download_and_temp_file_cleanup():
+    """Test that S3 URIs download correctly and temp files are cleaned up."""
+    import tempfile
+    
+    with patch("src.vision.detector.load_model") as mock_load:
+        mock_model = Mock()
+        mock_model.predict.return_value = [
+            Mock(orig_shape=(100, 100), boxes=None)
+        ]
+        mock_load.return_value = mock_model
+        
+        created_files = []
+        original_tempfile = tempfile.NamedTemporaryFile
+        
+        def track_tempfile(*args, **kwargs):
+            temp = original_tempfile(*args, **kwargs)
+            created_files.append(temp.name)
+            return temp
+        
+        # Mock download_s3_image to return fake bytes
+        fake_image_bytes = b"fake_s3_jpeg_data"
+        with patch("src.vision.detector.download_s3_image", return_value=fake_image_bytes) as mock_download:
+            with patch("tempfile.NamedTemporaryFile", side_effect=track_tempfile):
+                result = detect_damage(
+                    claim_id="test-s3-001",
+                    image_sources=["s3://my-bucket/test/image.jpg"],
+                    model=mock_model,
+                )
+                
+                # Verify S3 download was called
+                mock_download.assert_called_once_with("s3://my-bucket/test/image.jpg")
+                
+                # Verify result
+                assert result.status == ProcessingStatus.SUCCESS
+                assert len(result.images) == 1
+                assert result.images[0].image.bucket == "my-bucket"
+                assert result.images[0].image.key == "test/image.jpg"
+                
+                # Verify temp file was cleaned up
+                for temp_path in created_files:
+                    assert not os.path.exists(temp_path), f"Temp file leaked: {temp_path}"
+
+
+def test_empty_image_sources_list():
+    """Test that empty image_sources list returns SUCCESS with warning."""
+    with patch("src.vision.detector.load_model") as mock_load:
+        mock_model = Mock()
+        mock_load.return_value = mock_model
+
+        result = detect_damage(
+            claim_id="test-empty-001",
+            image_sources=[],
+            model=mock_model,
+        )
+
+        assert result.status == ProcessingStatus.SUCCESS
+        assert len(result.images) == 0
+        assert result.overall_confidence is None
+        assert "No images provided for processing" in result.warnings
+        assert result.processing_time_ms >= 0
 
 
 # Smoke test (skipped by default)

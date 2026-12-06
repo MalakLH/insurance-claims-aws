@@ -126,6 +126,8 @@ def detect_damage(
     """
     Run damage detection on multiple images.
 
+    Empty image_sources list is treated as successful no-op with warning.
+
     Args:
         claim_id: Claim identifier
         image_sources: List of image sources (local paths, S3 URIs, or raw bytes)
@@ -146,6 +148,19 @@ def detect_damage(
             model_version=MODEL_VERSION,
             images=[],
             warnings=["Model weights not found"],
+            processing_time_ms=elapsed_ms,
+        )
+
+    # Handle empty image_sources list
+    if not image_sources:
+        logger.warning("No images provided for processing")
+        elapsed_ms = int((time.time() - start_time) * 1000)
+        return VisionResult(
+            claim_id=claim_id,
+            status=ProcessingStatus.SUCCESS,
+            model_version=MODEL_VERSION,
+            images=[],
+            warnings=["No images provided for processing"],
             processing_time_ms=elapsed_ms,
         )
 
