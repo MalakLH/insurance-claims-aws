@@ -53,11 +53,17 @@ clear_aws_session() {
     unset CDK_DEFAULT_ACCOUNT
     unset CDK_DEFAULT_REGION
 
+    unset CLAIMS_STATE_MACHINE_ARN
+
     unset CLAIMS_BUCKET
     unset CLAIMS_TABLE
     unset LAB_ROLE_ARN
     unset DOCUMENT_CODE_KEY
     unset DOCUMENT_CODE_VERSION
+
+    unset INGESTION_CODE_KEY
+    unset INGESTION_CODE_VERSION
+    unset INGESTION_PACKAGE_HASH
 }
 
 
@@ -423,6 +429,138 @@ else:
         session_info "Skipping Lambda artifact discovery."
     fi
 
+        # --------------------------------------------------
+    # Discover deployed orchestration resources
+    # --------------------------------------------------
+
+    if printf '%s\n' "$stack_names" |
+        tr '\t' '\n' |
+        grep -Fxq "InsuranceClaimsOrchestration"; then
+
+        session_info "Retrieving orchestration resources..."
+
+        CLAIMS_STATE_MACHINE_ARN=$(
+            aws cloudformation describe-stacks \
+                --stack-name InsuranceClaimsOrchestration \
+                --query "Stacks[0].Outputs[?OutputKey=='DocumentStateMachineArn'].OutputValue | [0]" \
+                --output text
+        ) || return 1
+
+        if [[ -z "$CLAIMS_STATE_MACHINE_ARN" || \
+              "$CLAIMS_STATE_MACHINE_ARN" == "None" || \
+              "$CLAIMS_STATE_MACHINE_ARN" == "null" ]]; then
+            session_error "State machine ARN could not be retrieved."
+            return 1
+        fi
+
+        export CLAIMS_STATE_MACHINE_ARN
+
+        value=$(
+            aws stepfunctions describe-state-machine \
+                --state-machine-arn "$CLAIMS_STATE_MACHINE_ARN" \
+                --query status \
+                --output text
+        ) || return 1
+
+        if [[ "$value" != "ACTIVE" ]]; then
+            session_error "State machine is not active: $value"
+            return 1
+        fi
+
+        session_success "Orchestration resources verified"
+
+    else
+        session_warning "No completed orchestration stack found."
+        session_info "Skipping state machine discovery."
+    fi
+
+
+    # --------------------------------------------------
+    # Recover deployed ingestion Lambda artifact
+    # --------------------------------------------------
+
+    if printf '%s\n' "$stack_names" |
+        tr '\t' '\n' |
+        grep -Fxq "InsuranceClaimsIngestion"; then
+
+        session_info "Recovering ingestion Lambda configuration..."
+
+        template=$(
+            aws cloudformation get-template \
+                --stack-name InsuranceClaimsIngestion \
+                --template-stage Original \
+                --query TemplateBody \
+                --output json
+        ) || return 1
+
+        artifact_config=$(
+            printf '%s' "$template" | uv run python -c '
+import json
+import sys
+
+template = json.load(sys.stdin)
+
+if isinstance(template, str):
+    template = json.loads(template)
+
+for resource in template["Resources"].values():
+    if resource["Type"] != "AWS::Lambda::Function":
+        continue
+
+    properties = resource["Properties"]
+
+    if properties.get("FunctionName") != "insurance-claims-ingestion":
+        continue
+
+    code = properties["Code"]
+
+    values = [
+        code["S3Bucket"],
+        code["S3Key"],
+        code["S3ObjectVersion"],
+    ]
+
+    if not all(isinstance(value, str) and value for value in values):
+        raise RuntimeError("Invalid ingestion artifact configuration")
+
+    print(*values, sep="\t")
+    break
+else:
+    raise RuntimeError("Ingestion Lambda not found")
+'
+        ) || return 1
+
+        IFS=$'\t' read -r \
+            artifact_bucket \
+            artifact_key \
+            artifact_version <<< "$artifact_config"
+
+        if [[ "$artifact_bucket" != "$CLAIMS_BUCKET" ]]; then
+            session_error "Ingestion artifact bucket mismatch."
+            return 1
+        fi
+
+        if [[ -z "$artifact_key" || -z "$artifact_version" ]]; then
+            session_error "Incomplete ingestion artifact configuration."
+            return 1
+        fi
+
+        aws s3api head-object \
+            --bucket "$artifact_bucket" \
+            --key "$artifact_key" \
+            --version-id "$artifact_version" \
+            >/dev/null || return 1
+
+        export INGESTION_CODE_KEY="$artifact_key"
+        export INGESTION_CODE_VERSION="$artifact_version"
+
+        session_success "Ingestion Lambda artifact verified"
+
+    else
+        session_warning "No completed ingestion stack found."
+    fi
+
+
     # --------------------------------------------------
     # 11. Run development checks
     # --------------------------------------------------
@@ -437,19 +575,11 @@ else:
     # compute variables or none. Skip CDK listing when only
     # the foundation stack has been deployed.
 
-    if [[ -n "${CLAIMS_BUCKET:-}" && \
-          -z "${DOCUMENT_CODE_KEY:-}" ]]; then
+    session_info "Checking CDK stacks..."
 
-        session_warning "Compute configuration is not available."
-        session_info "Skipping CDK listing."
+    cdk list || return 1
 
-    else
-        session_info "Checking CDK stacks..."
-
-        cdk list || return 1
-
-        session_success "CDK checks passed"
-    fi
+    session_success "CDK checks passed"
 
     # --------------------------------------------------
     # 12. Display session summary
@@ -468,6 +598,7 @@ else:
     printf "AWS region:       %s\n" "$AWS_DEFAULT_REGION"
     printf "Claims bucket:    %s\n" "${CLAIMS_BUCKET:-Not deployed}"
     printf "Claims table:     %s\n" "${CLAIMS_TABLE:-Not deployed}"
+    printf "State machine:    %s\n" "${CLAIMS_STATE_MACHINE_ARN:-Not deployed}"
     printf "Artifact key:     %s\n" "${DOCUMENT_CODE_KEY:-Not deployed}"
     printf "Artifact version: %s\n" "${DOCUMENT_CODE_VERSION:-Not deployed}"
 

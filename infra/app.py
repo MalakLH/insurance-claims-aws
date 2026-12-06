@@ -8,6 +8,7 @@ from aws_cdk import (
 
 from infra.stacks.compute_stack import ComputeStack
 from infra.stacks.foundation_stack import FoundationStack
+from infra.stacks.ingestion_stack import IngestionStack
 from infra.stacks.orchestration_stack import (
     OrchestrationStack,
 )
@@ -125,6 +126,47 @@ def main() -> None:
         )
 
         orchestration_stack.add_stack_dependency(compute_stack)
+
+        # ----------------------------------------------
+        # 5. Ingestion infrastructure
+        # ----------------------------------------------
+
+        ingestion_config = {
+            name: os.environ.get(name, "")
+            for name in (
+                "INGESTION_CODE_KEY",
+                "INGESTION_CODE_VERSION",
+            )
+        }
+
+        if any(ingestion_config.values()):
+            missing = [name for name, value in ingestion_config.items() if not value]
+
+            if missing:
+                raise RuntimeError(
+                    f"Incomplete ingestion configuration. Missing: {', '.join(missing)}"
+                )
+
+            state_machine_arn = (
+                f"arn:aws:states:{region}:{account_id}:"
+                "stateMachine:insurance-claims-document-workflow"
+            )
+
+            ingestion_stack = IngestionStack(
+                app,
+                "InsuranceClaimsIngestion",
+                lab_role_arn=lab_role_arn,
+                claims_bucket=compute_config["CLAIMS_BUCKET"],
+                claims_table=compute_config["CLAIMS_TABLE"],
+                state_machine_arn=state_machine_arn,
+                ingestion_code_key=ingestion_config["INGESTION_CODE_KEY"],
+                ingestion_code_version=ingestion_config["INGESTION_CODE_VERSION"],
+                env=environment,
+                synthesizer=BootstraplessSynthesizer(),
+                description="Event-driven insurance claim ingestion",
+            )
+
+            ingestion_stack.add_stack_dependency(orchestration_stack)
 
     app.synth()
 

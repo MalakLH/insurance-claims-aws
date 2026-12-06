@@ -40,18 +40,21 @@ class FoundationStack(Stack):
             block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
             enforce_ssl=True,
             versioned=True,
-            object_ownership=(
-                s3.ObjectOwnership.BUCKET_OWNER_ENFORCED
-            ),
+            object_ownership=(s3.ObjectOwnership.BUCKET_OWNER_ENFORCED),
             removal_policy=RemovalPolicy.RETAIN,
             lifecycle_rules=[
                 s3.LifecycleRule(
                     id="AbortIncompleteUploads",
-                    abort_incomplete_multipart_upload_after=(
-                        Duration.days(7)
-                    ),
+                    abort_incomplete_multipart_upload_after=(Duration.days(7)),
                 ),
             ],
+        )
+
+        cfn_bucket = self.claims_bucket.node.default_child
+
+        cfn_bucket.add_property_override(
+            "NotificationConfiguration.EventBridgeConfiguration.EventBridgeEnabled",
+            True,
         )
 
         self.claims_table = dynamodb.Table(
