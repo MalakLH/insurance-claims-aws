@@ -1,0 +1,370 @@
+"""
+YOLOv11n damage detection module with CPU-optimized inference.
+
+Supports local file paths, raw image bytes, and S3 URIs. Maps YOLO class IDs
+to DamageType enums and normalizes bounding boxes to [0, 1] coordinates.
+"""
+
+import logging
+import os
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+from src.contracts.claim import ClaimId
+from src.contracts.common import S3ObjectReference
+from src.contracts.enums import DamageType, ProcessingStatus
+from src.contracts.vision import (
+    BoundingBox,
+    DamageDetection,
+    ImageAnalysisResult,
+    VisionResult,
+)
+
+logger = logging.getLogger(__name__)
+
+# YOLO class ID to DamageType mapping
+CLASS_ID_TO_DAMAGE_TYPE = {
+    0: DamageType.DENT,
+    1: DamageType.SCRATCH,
+    2: DamageType.CRACK,
+    3: DamageType.GLASS_SHATTER,
+    4: DamageType.LAMP_BROKEN,
+    5: DamageType.TIRE_FLAT,
+}
+
+MODEL_VERSION = "yolo_cardd_v1"
+DEFAULT_WEIGHTS = "artifacts/yolo_cardd_v1/weights/best.pt"
+
+
+def load_model(weights_path: str = DEFAULT_WEIGHTS) -> Any | None:
+    """
+    Load YOLOv11n model from weights file.
+
+    Args:
+        weights_path: Path to YOLO weights (.pt file)
+
+    Returns:
+        YOLO model instance or None if weights missing or import fails
+    """
+    try:
+        from ultralytics import YOLO
+
+        if not Path(weights_path).exists():
+            logger.warning(f"Model weights not found at {weights_path}")
+            return None
+
+        logger.info(f"Loading YOLO model from {weights_path}")
+        model = YOLO(weights_path)
+        return model
+
+    except ImportError as e:
+        logger.warning(f"Failed to import ultralytics: {e}")
+        return None
+    except Exception as e:
+        logger.error(f"Failed to load model from {weights_path}: {e}")
+        return None
+
+
+def parse_s3_uri(s3_uri: str) -> tuple[str, str]:
+    """
+    Parse S3 URI into bucket and key components.
+
+    Args:
+        s3_uri: S3 URI in format s3://bucket/key/path
+
+    Returns:
+        Tuple of (bucket, key)
+
+    Raises:
+        ValueError: If URI is not a valid s3:// format
+    """
+    if not s3_uri.startswith("s3://"):
+        raise ValueError(f"Invalid S3 URI format: {s3_uri}")
+
+    parts = s3_uri[5:].split("/", 1)
+    if len(parts) != 2:
+        raise ValueError(f"Invalid S3 URI format: {s3_uri}")
+
+    bucket, key = parts
+    if not bucket or not key:
+        raise ValueError(f"Invalid S3 URI format: {s3_uri}")
+
+    return bucket, key
+
+
+def download_s3_image(s3_uri: str) -> bytes:
+    """
+    Download image from S3.
+
+    Args:
+        s3_uri: S3 URI in format s3://bucket/key
+
+    Returns:
+        Image bytes
+
+    Raises:
+        ValueError: If URI is invalid
+        Exception: If download fails
+    """
+    import boto3
+
+    bucket, key = parse_s3_uri(s3_uri)
+
+    logger.debug(f"Downloading s3://{bucket}/{key}")
+    s3_client = boto3.client("s3")
+    response = s3_client.get_object(Bucket=bucket, Key=key)
+    return response["Body"].read()
+
+
+def detect_damage(
+    claim_id: str,
+    image_sources: list[str | bytes],
+    model: Any | None,
+) -> VisionResult:
+    """
+    Run damage detection on multiple images.
+
+    Args:
+        claim_id: Claim identifier
+        image_sources: List of image sources (local paths, S3 URIs, or raw bytes)
+        model: Loaded YOLO model instance (or None for fallback mode)
+
+    Returns:
+        VisionResult with detections and metadata
+    """
+    start_time = time.time()
+
+    # Fallback when model is not loaded
+    if model is None:
+        logger.warning("Model not loaded - returning FAILED status")
+        elapsed_ms = int((time.time() - start_time) * 1000)
+        return VisionResult(
+            claim_id=claim_id,
+            status=ProcessingStatus.FAILED,
+            model_version=MODEL_VERSION,
+            images=[],
+            warnings=["Model weights not found"],
+            processing_time_ms=elapsed_ms,
+        )
+
+    image_results: list[ImageAnalysisResult] = []
+
+    for source in image_sources:
+        try:
+            # Determine source type and prepare for inference
+            temp_file = None
+            inference_path = None
+            bucket = "local"
+            key = ""
+
+            if isinstance(source, bytes):
+                # Raw image bytes - write to temp file
+                temp_file = tempfile.NamedTemporaryFile(
+                    suffix=".jpg", delete=False
+                )
+                temp_file.write(source)
+                temp_file.close()
+                inference_path = temp_file.name
+                key = f"bytes_{len(source)}"
+
+            elif isinstance(source, str):
+                if source.startswith("s3://"):
+                    # S3 URI - download to temp file
+                    bucket, key = parse_s3_uri(source)
+                    image_bytes = download_s3_image(source)
+                    temp_file = tempfile.NamedTemporaryFile(
+                        suffix=".jpg", delete=False
+                    )
+                    temp_file.write(image_bytes)
+                    temp_file.close()
+                    inference_path = temp_file.name
+                else:
+                    # Local file path
+                    inference_path = source
+                    bucket = "local"
+                    key = source
+
+            else:
+                logger.error(f"Unsupported source type: {type(source)}")
+                continue
+
+            # Run YOLO inference
+            results = model.predict(
+                source=inference_path,
+                imgsz=640,
+                conf=0.25,
+                device="cpu",
+                verbose=False,
+            )
+
+            # Process results
+            detections: list[DamageDetection] = []
+
+            for result in results:
+                # Get image dimensions
+                image_h, image_w = result.orig_shape  # (height, width)
+
+                # Process each bounding box
+                if hasattr(result, "boxes") and result.boxes is not None:
+                    for box in result.boxes:
+                        # Extract class ID, confidence, and coordinates
+                        cls_id = int(box.cls.item())
+                        conf = float(box.conf.item())
+                        
+                        # Handle both tensor and list formats
+                        xyxy_raw = box.xyxy[0]
+                        if hasattr(xyxy_raw, 'tolist'):
+                            xyxy = xyxy_raw.tolist()  # Tensor -> list
+                        else:
+                            xyxy = xyxy_raw  # Already a list
+
+                        # Normalize coordinates to [0, 1]
+                        x_min = xyxy[0] / image_w
+                        y_min = xyxy[1] / image_h
+                        x_max = xyxy[2] / image_w
+                        y_max = xyxy[3] / image_h
+
+                        # Clamp to [0, 1]
+                        x_min = max(0.0, min(1.0, x_min))
+                        y_min = max(0.0, min(1.0, y_min))
+                        x_max = max(0.0, min(1.0, x_max))
+                        y_max = max(0.0, min(1.0, y_max))
+
+                        # Skip degenerate boxes
+                        if x_min >= x_max or y_min >= y_max:
+                            logger.debug(
+                                f"Skipping degenerate box: "
+                                f"[{x_min}, {y_min}, {x_max}, {y_max}]"
+                            )
+                            continue
+
+                        # Map class ID to damage type
+                        damage_type = CLASS_ID_TO_DAMAGE_TYPE.get(cls_id)
+                        if damage_type is None:
+                            logger.warning(
+                                f"Unknown class ID {cls_id}, skipping"
+                            )
+                            continue
+
+                        # Create detection
+                        detection = DamageDetection(
+                            damage_type=damage_type,
+                            confidence=conf,
+                            bounding_box=BoundingBox(
+                                x_min=x_min,
+                                y_min=y_min,
+                                x_max=x_max,
+                                y_max=y_max,
+                            ),
+                        )
+                        detections.append(detection)
+
+            # Create image result
+            image_result = ImageAnalysisResult(
+                image=S3ObjectReference(bucket=bucket, key=key),
+                status=ProcessingStatus.SUCCESS,
+                detections=detections,
+            )
+            image_results.append(image_result)
+
+            # Clean up temp file
+            if temp_file is not None:
+                try:
+                    os.unlink(temp_file.name)
+                except Exception as e:
+                    logger.warning(f"Failed to delete temp file: {e}")
+
+        except Exception as e:
+            logger.error(f"Failed to process image: {e}")
+            # Add failed image result
+            try:
+                if isinstance(source, str) and source.startswith("s3://"):
+                    bucket, key = parse_s3_uri(source)
+                elif isinstance(source, str):
+                    bucket, key = "local", source
+                else:
+                    bucket, key = "local", f"bytes_{len(source)}"
+
+                image_results.append(
+                    ImageAnalysisResult(
+                        image=S3ObjectReference(bucket=bucket, key=key),
+                        status=ProcessingStatus.FAILED,
+                        detections=[],
+                        warnings=[str(e)],
+                    )
+                )
+            except Exception:
+                pass
+
+    # Compute overall confidence
+    all_confidences = [
+        detection.confidence
+        for image in image_results
+        for detection in image.detections
+    ]
+    overall_confidence = (
+        sum(all_confidences) / len(all_confidences) if all_confidences else None
+    )
+
+    # Determine overall status
+    success_count = sum(
+        1
+        for img in image_results
+        if img.status == ProcessingStatus.SUCCESS
+    )
+    if success_count == len(image_results) and len(image_results) > 0:
+        status = ProcessingStatus.SUCCESS
+    elif success_count == 0:
+        status = ProcessingStatus.FAILED
+    else:
+        status = ProcessingStatus.PARTIAL
+
+    # Compute elapsed time
+    elapsed_ms = int((time.time() - start_time) * 1000)
+
+    return VisionResult(
+        claim_id=claim_id,
+        status=status,
+        model_version=MODEL_VERSION,
+        images=image_results,
+        overall_confidence=overall_confidence,
+        processing_time_ms=elapsed_ms,
+    )
+
+
+class DamageDetector:
+    """
+    Wrapper class for damage detection with model lifecycle management.
+    """
+
+    def __init__(self, weights_path: str = DEFAULT_WEIGHTS):
+        """
+        Initialize detector with model weights.
+
+        Args:
+            weights_path: Path to YOLO weights file
+        """
+        self.weights_path = weights_path
+        self.model = load_model(weights_path)
+
+    @property
+    def is_loaded(self) -> bool:
+        """Check if model is loaded successfully."""
+        return self.model is not None
+
+    def detect(
+        self, claim_id: str, image_sources: list[str | bytes]
+    ) -> VisionResult:
+        """
+        Run damage detection on images.
+
+        Args:
+            claim_id: Claim identifier
+            image_sources: List of image sources (paths, S3 URIs, or bytes)
+
+        Returns:
+            VisionResult with detections
+        """
+        return detect_damage(claim_id, image_sources, self.model)
