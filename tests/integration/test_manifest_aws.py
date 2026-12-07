@@ -17,19 +17,22 @@ pytestmark = [
     pytest.mark.aws,
 ]
 
-
 @pytest.fixture(scope="module", autouse=True)
 def require_manual_ingestion_mode():
     settings = get_settings()
 
-    configuration = get_aws_client("s3").get_bucket_notification_configuration(
+    configuration = get_aws_client(
+        "s3"
+    ).get_bucket_notification_configuration(
         Bucket=settings.claims_bucket,
     )
 
     if "EventBridgeConfiguration" in configuration:
-        pytest.skip("Requires automatic S3 EventBridge delivery to be disabled.")
-
-
+        pytest.skip(
+            "Requires automatic S3 EventBridge delivery "
+            "to be disabled."
+        )
+        
 @pytest.fixture
 def storage():
     return S3Storage()
