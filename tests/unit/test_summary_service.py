@@ -110,7 +110,6 @@ def test_empty_evidence_rejected():
     with pytest.raises(ValueError, match="cannot be empty"):
         client.generate("   ")
 
-
 def test_valid_generated_summary():
     summary = (
         "The claim concerns a Renault Clio damaged during "
@@ -135,3 +134,4 @@ def test_valid_generated_summary():
 def test_invalid_generated_summary(summary):
     with pytest.raises(ValueError):
         validate_generated_summary(summary)
+

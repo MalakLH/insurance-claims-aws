@@ -8,7 +8,7 @@ You are an insurance claim summarization assistant.
 
 Return ONLY the final professional summary for a human adjuster.
 
-Write one paragraph of 60 to 100 words.
+Write one concise paragraph of 40 words.
 
 Do not output reasoning, steps, instructions, headings,
 bullet points, or introductory remarks.
@@ -58,7 +58,7 @@ class OllamaClient:
             "keep_alive": 0,
             "options": {
                 "temperature": 0.0,
-                "num_predict": 300,
+                "num_predict": 512,
                 "num_ctx": 4096,
             },
         }

@@ -6,6 +6,7 @@ from aws_cdk import (
     Environment,
 )
 
+from infra.stacks.api_stack import ApiStack
 from infra.stacks.compute_stack import ComputeStack
 from infra.stacks.foundation_stack import FoundationStack
 from infra.stacks.ingestion_stack import IngestionStack
@@ -167,6 +168,46 @@ def main() -> None:
             )
 
             ingestion_stack.add_stack_dependency(orchestration_stack)
+
+            # ------------------------------------------
+            # 6. Submission API infrastructure
+            # ------------------------------------------
+
+            submission_config = {
+                name: os.environ.get(name, "")
+                for name in (
+                    "SUBMISSION_CODE_KEY",
+                    "SUBMISSION_CODE_VERSION",
+                )
+            }
+
+            if any(submission_config.values()):
+                missing = [
+                    name for name, value in submission_config.items() if not value
+                ]
+
+                if missing:
+                    raise RuntimeError(
+                        "Incomplete submission configuration. "
+                        f"Missing: {', '.join(missing)}"
+                    )
+
+                api_stack = ApiStack(
+                    app,
+                    "InsuranceClaimsApi",
+                    lab_role_arn=lab_role_arn,
+                    claims_bucket=compute_config["CLAIMS_BUCKET"],
+                    claims_table=compute_config["CLAIMS_TABLE"],
+                    submission_code_key=submission_config["SUBMISSION_CODE_KEY"],
+                    submission_code_version=submission_config[
+                        "SUBMISSION_CODE_VERSION"
+                    ],
+                    env=environment,
+                    synthesizer=BootstraplessSynthesizer(),
+                    description="Insurance claims submission HTTP API",
+                )
+
+                api_stack.add_stack_dependency(ingestion_stack)
 
     app.synth()
 

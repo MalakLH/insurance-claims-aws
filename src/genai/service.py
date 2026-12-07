@@ -67,7 +67,7 @@ class SummaryService:
 
         except (OSError, ValueError, HTTPException) as exc:
             logger.warning(
-                "Local summary generation failed: %s",
+                "Local summary generation failed: %s: %s",
                 type(exc).__name__,
                 str(exc),
             )
