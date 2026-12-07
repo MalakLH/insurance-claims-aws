@@ -24,6 +24,9 @@ infra = [
     "aws-cdk-lib>=2.278.0",
     "constructs>=10.8.1",
 ]
+ui = [
+    "streamlit>=1.68.0",
+]
 [tool.ruff]
 target-version = "py313"
 line-length = 88
