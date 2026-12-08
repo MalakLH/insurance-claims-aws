@@ -1,0 +1,102 @@
+{
+  "JobStatus": "SUCCEEDED",
+  "DocumentMetadata": {
+    "Pages": 1
+  },
+  "Blocks": [
+    {
+      "BlockType": "PAGE",
+      "Id": "page-1",
+      "Page": 1
+    },
+    {
+      "BlockType": "LINE",
+      "Id": "line-1",
+      "Text": "Policy Number MOT-2026-00003",
+      "Confidence": 99.1,
+      "Page": 1
+    },
+    {
+      "BlockType": "KEY_VALUE_SET",
+      "Id": "key-1",
+      "EntityTypes": ["KEY"],
+      "Confidence": 98.5,
+      "Page": 1,
+      "Relationships": [
+        {
+          "Type": "CHILD",
+          "Ids": ["word-1", "word-2"]
+        },
+        {
+          "Type": "VALUE",
+          "Ids": ["value-1"]
+        }
+      ]
+    },
+    {
+      "BlockType": "KEY_VALUE_SET",
+      "Id": "value-1",
+      "EntityTypes": ["VALUE"],
+      "Confidence": 98.5,
+      "Page": 1,
+      "Relationships": [
+        {
+          "Type": "CHILD",
+          "Ids": ["word-3"]
+        }
+      ]
+    },
+    {
+      "BlockType": "WORD",
+      "Id": "word-1",
+      "Text": "Policy",
+      "Confidence": 99.2,
+      "Page": 1
+    },
+    {
+      "BlockType": "WORD",
+      "Id": "word-2",
+      "Text": "Number",
+      "Confidence": 99.4,
+      "Page": 1
+    },
+    {
+      "BlockType": "WORD",
+      "Id": "word-3",
+      "Text": "MOT-2026-00003",
+      "Confidence": 98.5,
+      "Page": 1
+    },
+    {
+      "BlockType": "QUERY",
+      "Id": "query-1",
+      "Page": 1,
+      "Query": {
+        "Text": "What is the policy number?",
+        "Alias": "policy_number"
+      },
+      "Relationships": [
+        {
+          "Type": "ANSWER",
+          "Ids": ["answer-1"]
+        }
+      ]
+    },
+    {
+      "BlockType": "QUERY_RESULT",
+      "Id": "answer-1",
+      "Text": "MOT-2026-00003",
+      "Confidence": 97.8,
+      "Page": 1
+    },
+    {
+      "BlockType": "QUERY",
+      "Id": "query-2",
+      "Page": 1,
+      "Query": {
+        "Text": "What is the claimed amount?",
+        "Alias": "claimed_amount"
+      }
+    }
+  ]
+}

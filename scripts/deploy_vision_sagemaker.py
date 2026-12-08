@@ -78,7 +78,7 @@ def build_and_push_image(
     print("✓ Logged into ECR")
 
     # Tag image
-    image_tag = "latest"
+    image_tag = "v3"
     full_uri = f"{ecr_uri}:{image_tag}"
     tag_cmd = ["docker", "tag", "vision-detector:latest", full_uri]
     subprocess.run(tag_cmd, check=True)

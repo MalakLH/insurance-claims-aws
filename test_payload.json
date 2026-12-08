@@ -1,0 +1,42 @@
+{
+  "claim": {
+    "external_claim_number": "TEST-001",
+    "accident_date": "2024-01-15",
+    "date_reported": "2024-01-20",
+    "accident_location": "Los Angeles, CA",
+    "claimed_amount": 5000.0,
+    "police_report_available": true,
+    "injuries_reported": false
+  },
+  "vision_result": {
+    "claim_id": "TEST-001",
+    "status": "success",
+    "model_version": "yolo_cardd_v1",
+    "images": [
+      {
+        "image": {
+          "bucket": "test-bucket",
+          "key": "damage.jpg"
+        },
+        "status": "success",
+        "detections": [
+          {
+            "damage_type": "dent",
+            "confidence": 0.85,
+            "bounding_box": {
+              "x_min": 0.2,
+              "y_min": 0.3,
+              "x_max": 0.5,
+              "y_max": 0.6
+            }
+          }
+        ],
+        "warnings": []
+      }
+    ],
+    "overall_confidence": 0.85,
+    "warnings": [],
+    "raw_result": null,
+    "processing_time_ms": 150
+  }
+}

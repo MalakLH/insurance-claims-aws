@@ -57,22 +57,27 @@ async def invocations(request: Request):
     Inference endpoint required by SageMaker.
 
     Accepts:
-    - Raw image bytes (image/jpeg, image/png)
+    - Raw image bytes (image/jpeg, image/png, or application/octet-stream)
     - JSON payload with claim_id and image_uris
 
     Returns:
         VisionResult as JSON
     """
     content_type = request.headers.get("content-type", "")
+    body = await request.body()
 
-    if content_type in ("image/jpeg", "image/png"):
+    # Try to detect if body is raw image bytes (starts with JPEG/PNG magic bytes)
+    is_jpeg = body[:2] == b'\xff\xd8'
+    is_png = body[:8] == b'\x89PNG\r\n\x1a\n'
+    
+    if is_jpeg or is_png or content_type.startswith("image/"):
         # Raw image bytes
-        body = await request.body()
         claim_id = request.headers.get("X-Claim-Id", str(uuid.uuid4()))
         result = _detector.detect(claim_id=claim_id, image_sources=[body])
     else:
         # JSON payload with image URIs
-        payload = await request.json()
+        import json
+        payload = json.loads(body.decode("utf-8"))
         claim_id = payload.get("claim_id", str(uuid.uuid4()))
         image_uris = payload.get("image_uris", [])
         result = _detector.detect(claim_id=claim_id, image_sources=image_uris)

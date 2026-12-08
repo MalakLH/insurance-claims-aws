@@ -1,0 +1,21 @@
+# AWS Lambda Scoring Container Dependencies
+# Runtime packages for fraud detection and severity scoring
+# All packages have pre-built manylinux wheels for fast installation
+
+# ML/Data Processing
+xgboost==2.0.3
+scikit-learn==1.5.2
+pandas==2.2.0
+numpy==1.26.4
+scipy==1.13.1
+joblib>=1.4.0
+
+# SHAP for explainability
+shap>=0.46.0
+
+# Contract Validation
+pydantic>=2.9.0
+pydantic-settings>=2.6.0
+
+# AWS SDK
+boto3>=1.35.0

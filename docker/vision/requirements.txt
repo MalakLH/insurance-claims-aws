@@ -1,10 +1,7 @@
 # PyTorch CPU wheels (Dockerfile installs these with --index-url for CPU-only builds)
-torch>=2.0.0
-torchvision>=0.15.0
-
-# PyTorch CPU wheels (Dockerfile installs these with --index-url for CPU-only builds)
-torch>=2.0.0
-torchvision>=0.15.0
+# Using exact versions to avoid torchvision compatibility issues
+torch==2.5.1
+torchvision==0.20.1
 
 ultralytics>=8.3.0
 opencv-python-headless>=4.10.0
