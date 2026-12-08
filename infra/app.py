@@ -112,21 +112,47 @@ def main() -> None:
             "function:insurance-claims-document-processor"
         )
 
+
         # ----------------------------------------------
         # 4. Orchestration infrastructure
         # ----------------------------------------------
+
+        workflow_config = {
+            name: os.environ.get(name, "")
+            for name in (
+                "VISION_LAMBDA_ARN",
+                "SCORING_LAMBDA_ARN",
+                "FINALIZATION_LAMBDA_ARN",
+            )
+        }
 
         orchestration_stack = OrchestrationStack(
             app,
             "InsuranceClaimsOrchestration",
             lab_role_arn=lab_role_arn,
             document_lambda_arn=document_lambda_arn,
+            vision_lambda_arn=(
+                workflow_config["VISION_LAMBDA_ARN"]
+                or None
+            ),
+            scoring_lambda_arn=(
+                workflow_config["SCORING_LAMBDA_ARN"]
+                or None
+            ),
+            finalization_lambda_arn=(
+                workflow_config["FINALIZATION_LAMBDA_ARN"]
+                or None
+            ),
             env=environment,
             synthesizer=BootstraplessSynthesizer(),
-            description=("Step Functions orchestration for insurance claim processing"),
+            description=(
+                "Step Functions orchestration "
+                "for insurance claim processing"
+            ),
         )
 
         orchestration_stack.add_stack_dependency(compute_stack)
+
 
         # ----------------------------------------------
         # 5. Ingestion infrastructure
