@@ -309,6 +309,7 @@ class ClaimRepository:
                 f"to {target_status.value}"
             ) from exc
 
+
     def complete_processing(
         self,
         decision: ClaimDecision,
@@ -317,6 +318,7 @@ class ClaimRepository:
         document_reference: S3ObjectReference | None = None,
         vision_reference: S3ObjectReference | None = None,
         scoring_reference: S3ObjectReference | None = None,
+        summary_reference: S3ObjectReference | None = None,
     ) -> dict[str, Any]:
         claim_id = decision.claim_id
 
@@ -329,7 +331,9 @@ class ClaimRepository:
                     scoring_reference,
                 )
             ):
-                raise ValueError("Fast-track requires all processing results")
+                raise ValueError(
+                    "Fast-track requires all processing results"
+                )
 
             target_status = ClaimStatus.FAST_TRACKED
 
@@ -338,19 +342,24 @@ class ClaimRepository:
 
         attributes = {
             "decision": decision.decision.value,
-            "decision_reasons": [reason.value for reason in decision.reasons],
+            "decision_reasons": [
+                reason.value for reason in decision.reasons
+            ],
             "decision_reference": serialize_result_reference(
                 decision_reference,
                 claim_id,
             ),
             "policy_version": decision.policy_version,
-            "processing_completed_at": (decision.decided_at.isoformat()),
+            "processing_completed_at": (
+                decision.decided_at.isoformat()
+            ),
         }
 
         references = {
             "document_result_reference": document_reference,
             "vision_result_reference": vision_reference,
             "scoring_result_reference": scoring_reference,
+            "summary_reference": summary_reference,
         }
 
         for name, reference in references.items():
