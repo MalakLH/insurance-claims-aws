@@ -12,13 +12,13 @@ from src.ingestion.repository import ClaimRepository
 CLAIM_ID_ADAPTER = TypeAdapter(ClaimId)
 
 RESULT_REFERENCES = {
-    "document": "document_reference",
-    "vision": "vision_reference",
-    "scoring": "scoring_reference",
+    "document": "document_result_reference",
+    "vision": "vision_result_reference",
+    "scoring": "scoring_result_reference",
     "decision": "decision_reference",
     "feedback": "feedback_reference",
+    "summary": "summary_reference",
 }
-
 
 class ClaimNotFoundError(LookupError):
     """The requested claim does not exist."""
@@ -76,16 +76,16 @@ class ClaimQueryService:
         record = self.get_claim(claim_id)
 
         results = {
-            "claim_id": claim_id,
-            "status": record["status"],
-            "document": None,
-            "vision": None,
-            "scoring": None,
-            "decision": None,
-            "feedback": None,
-            "workflow_status": None,
-        }
-
+    "claim_id": claim_id,
+    "status": record["status"],
+    "document": None,
+    "vision": None,
+    "scoring": None,
+    "decision": None,
+    "feedback": None,
+    "summary": None,
+    "workflow_status": None,
+}
         for name, reference_field in RESULT_REFERENCES.items():
             reference_data = record.get(reference_field)
 
