@@ -48,11 +48,8 @@ data/processed/
 data/generated/
 outputs/
 
-# Allow specific trained model artifacts
-!artifacts/yolo_cardd_v1/weights/best.pt
-!artifacts/fraud_xgb_v1/*.joblib
-!artifacts/fraud_xgb_v1/*.ubj
-!artifacts/fraud_xgb_v1/*.json
+# Ignore generated deployment artifacts
+/artifacts/*
 
 # ML model weights
 *.pt
@@ -62,9 +59,11 @@ outputs/
 *.joblib
 *.safetensors
 
-# Logs
-*.log
-logs/
-
-# Streamlit secrets
-.streamlit/secrets.toml
+# Allow required trained model artifacts
+!/artifacts/yolo_cardd_v1/
+!/artifacts/yolo_cardd_v1/weights/
+!/artifacts/yolo_cardd_v1/weights/best.pt
+!/artifacts/fraud_xgb_v1/
+!/artifacts/fraud_xgb_v1/*.joblib
+!/artifacts/fraud_xgb_v1/*.ubj
+!/artifacts/fraud_xgb_v1/*.json
