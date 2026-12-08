@@ -29,13 +29,6 @@ class BoundingBox(ContractModel):
 
     @property
     def area(self) -> float:
-        """
-        Compute normalized bounding box area.
-        
-        Returns area in [0, 1] since coordinates are normalized.
-        Available for downstream filtering or weighting logic.
-        Currently unused by detector but provided for extensibility.
-        """
         return (self.x_max - self.x_min) * (self.y_max - self.y_min)
 
 

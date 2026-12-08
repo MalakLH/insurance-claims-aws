@@ -12,7 +12,6 @@ dependencies = [
 [dependency-groups]
 dev = [
     "huggingface-hub>=2.5.0",
-    "joblib>=1.4.0",
     "pillow>=13.0.0",
     "pymupdf>=2.2",
     "pypdf>=7.2.0",
@@ -20,13 +19,13 @@ dev = [
     "pytest-cov>=7.1.0",
     "reportlab>=5.1.3",
     "ruff>=0.17.6",
-    "scikit-learn>=1.6.0",
-    "shap>=0.47.0",
-    "xgboost>=2.1.0",
 ]
 infra = [
     "aws-cdk-lib>=2.278.0",
     "constructs>=10.8.1",
+]
+ui = [
+    "streamlit>=1.68.0",
 ]
 [tool.ruff]
 target-version = "py313"

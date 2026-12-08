@@ -1,0 +1,193 @@
+{
+  "model_version": "v1",
+  "training_date": "2026-12-05T23:29:13.016288",
+  "random_state": 42,
+  "fraud_rate": {
+    "train": 0.053587647593097185,
+    "val": 0.05508474576271186,
+    "test": 0.05485232067510549
+  },
+  "routing_threshold": {
+    "value": 0.07435175306195801,
+    "review_budget": 0.2,
+    "threshold": 0.07435175306195801,
+    "precision": 0.041666666666666664,
+    "recall": 0.15384615384615385,
+    "f1": 0.06557377049180328,
+    "review_rate": 0.2033898305084746
+  },
+  "ablation_results": [
+    {
+      "model_name": "Logistic Regression (Tabular)",
+      "pr_auc": 0.06796863413776313,
+      "roc_auc": 0.5449862637362637,
+      "brier_score": 0.051838683873176694,
+      "precision": 0.0,
+      "recall": 0.0,
+      "recall_at_20pct_review": 0.0,
+      "f1": 0.0,
+      "confusion_matrix": {
+        "tn": 224,
+        "fp": 0,
+        "fn": 13,
+        "tp": 0
+      },
+      "review_rate": 0.0
+    },
+    {
+      "model_name": "XGBoost Tabular",
+      "pr_auc": 0.18943247709764927,
+      "roc_auc": 0.5151098901098901,
+      "brier_score": 0.05212404302885456,
+      "precision": 0.08108108108108109,
+      "recall": 0.23076923076923078,
+      "recall_at_20pct_review": 0.23076923076923078,
+      "f1": 0.12,
+      "confusion_matrix": {
+        "tn": 190,
+        "fp": 34,
+        "fn": 10,
+        "tp": 3
+      },
+      "review_rate": 0.15611814345991562
+    },
+    {
+      "model_name": "XGBoost Multimodal",
+      "pr_auc": 0.18459114597234116,
+      "roc_auc": 0.5147664835164836,
+      "brier_score": 0.0522452148779752,
+      "precision": 0.06060606060606061,
+      "recall": 0.15384615384615385,
+      "recall_at_20pct_review": 0.15384615384615385,
+      "f1": 0.08695652173913043,
+      "confusion_matrix": {
+        "tn": 193,
+        "fp": 31,
+        "fn": 11,
+        "tp": 2
+      },
+      "review_rate": 0.13924050632911392
+    }
+  ],
+  "shap_summary": {
+    "top_features": [
+      {
+        "feature_name": "num__AGE",
+        "mean_abs_shap": 0.3660096228122711
+      },
+      {
+        "feature_name": "num__severity_damage_mismatch",
+        "mean_abs_shap": 0.3239491581916809
+      },
+      {
+        "feature_name": "num__PREMIUM_AMOUNT",
+        "mean_abs_shap": 0.25420939922332764
+      },
+      {
+        "feature_name": "num__INCIDENT_HOUR_OF_THE_DAY",
+        "mean_abs_shap": 0.22676604986190796
+      },
+      {
+        "feature_name": "num__policy_age_days",
+        "mean_abs_shap": 0.1872929483652115
+      },
+      {
+        "feature_name": "num__report_delay_days",
+        "mean_abs_shap": 0.136493518948555
+      },
+      {
+        "feature_name": "num__TENURE",
+        "mean_abs_shap": 0.12713861465454102
+      },
+      {
+        "feature_name": "cat__AUTHORITY_CONTACTED_Ambulance",
+        "mean_abs_shap": 0.12678304314613342
+      },
+      {
+        "feature_name": "num__min_damage_ratio",
+        "mean_abs_shap": 0.12660987675189972
+      },
+      {
+        "feature_name": "num__CLAIM_AMOUNT",
+        "mean_abs_shap": 0.12062833458185196
+      }
+    ],
+    "reason_code_templates": {
+      "report_delay_days": "High report delay (+{contribution:.2f})",
+      "policy_age_days": "Policy age anomaly (+{contribution:.2f})",
+      "severity_damage_mismatch": "Visual damage mismatch with claimed severity (+{contribution:.2f})",
+      "mean_damage_ratio": "Visual damage extent (+{contribution:.2f})",
+      "CLAIM_AMOUNT": "Claim amount ({contribution:+.2f})",
+      "PREMIUM_AMOUNT": "Premium level ({contribution:+.2f})",
+      "AUTHORITY_CONTACTED": "Authority contact status ({contribution:+.2f})",
+      "POLICE_REPORT_AVAILABLE": "Police report status ({contribution:+.2f})",
+      "ANY_INJURY": "Injury reported ({contribution:+.2f})",
+      "INCIDENT_SEVERITY": "Incident severity ({contribution:+.2f})"
+    },
+    "explainer_type": "shap.TreeExplainer"
+  },
+  "feature_sets": {
+    "tabular": [
+      "AGE",
+      "TENURE",
+      "MARITAL_STATUS",
+      "EMPLOYMENT_STATUS",
+      "NO_OF_FAMILY_MEMBERS",
+      "HOUSE_TYPE",
+      "SOCIAL_CLASS",
+      "CUSTOMER_EDUCATION_LEVEL",
+      "CITY",
+      "STATE",
+      "INCIDENT_STATE",
+      "INCIDENT_CITY",
+      "PREMIUM_AMOUNT",
+      "CLAIM_AMOUNT",
+      "RISK_SEGMENTATION",
+      "INCIDENT_SEVERITY",
+      "AUTHORITY_CONTACTED",
+      "ANY_INJURY",
+      "POLICE_REPORT_AVAILABLE",
+      "INCIDENT_HOUR_OF_THE_DAY",
+      "report_delay_days",
+      "policy_age_days"
+    ],
+    "visual": [
+      "num_linked_images",
+      "mean_damage_ratio",
+      "max_damage_ratio",
+      "min_damage_ratio",
+      "std_damage_ratio",
+      "severity_damage_mismatch"
+    ],
+    "multimodal": [
+      "AGE",
+      "TENURE",
+      "MARITAL_STATUS",
+      "EMPLOYMENT_STATUS",
+      "NO_OF_FAMILY_MEMBERS",
+      "HOUSE_TYPE",
+      "SOCIAL_CLASS",
+      "CUSTOMER_EDUCATION_LEVEL",
+      "CITY",
+      "STATE",
+      "INCIDENT_STATE",
+      "INCIDENT_CITY",
+      "PREMIUM_AMOUNT",
+      "CLAIM_AMOUNT",
+      "RISK_SEGMENTATION",
+      "INCIDENT_SEVERITY",
+      "AUTHORITY_CONTACTED",
+      "ANY_INJURY",
+      "POLICE_REPORT_AVAILABLE",
+      "INCIDENT_HOUR_OF_THE_DAY",
+      "report_delay_days",
+      "policy_age_days",
+      "num_linked_images",
+      "mean_damage_ratio",
+      "max_damage_ratio",
+      "min_damage_ratio",
+      "std_damage_ratio",
+      "severity_damage_mismatch"
+    ]
+  }
+}
