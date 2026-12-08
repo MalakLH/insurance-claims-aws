@@ -53,31 +53,37 @@ def add_poll_limit(
     wait_state: str,
     max_polls: int,
     error_name: str,
+    prefix: str,
 ) -> None:
-    """Bound polling independently of the execution timeout."""
+    """Bound polling using branch-specific state names."""
 
-    states[start_state]["Next"] = "InitializePollCounter"
+    initialize_state = f"{prefix}InitializePollCounter"
+    check_state = f"{prefix}CheckPollLimit"
+    increment_state = f"{prefix}IncrementPollCounter"
+    exceeded_state = f"{prefix}PollingLimitExceeded"
 
-    states["InitializePollCounter"] = {
+    states[start_state]["Next"] = initialize_state
+
+    states[initialize_state] = {
         "Type": "Pass",
         "Result": {"count": 0},
         "ResultPath": "$.poll_counter",
-        "Next": "CheckPollLimit",
+        "Next": check_state,
     }
 
-    states["CheckPollLimit"] = {
+    states[check_state] = {
         "Type": "Choice",
         "Choices": [
             {
                 "Variable": "$.poll_counter.count",
                 "NumericGreaterThanEquals": max_polls,
-                "Next": "PollingLimitExceeded",
+                "Next": exceeded_state,
             }
         ],
-        "Default": "IncrementPollCounter",
+        "Default": increment_state,
     }
 
-    states["IncrementPollCounter"] = {
+    states[increment_state] = {
         "Type": "Pass",
         "Parameters": {
             "count.$": (
@@ -88,11 +94,12 @@ def add_poll_limit(
         "Next": wait_state,
     }
 
-    states["PollingLimitExceeded"] = {
+    states[exceeded_state] = {
         "Type": "Fail",
         "Error": error_name,
         "Cause": "Maximum polling attempts exceeded",
     }
+
 
 
 def build_document_branch(
@@ -117,13 +124,13 @@ def build_document_branch(
         wait_state="WaitForTextract",
         max_polls=max_polls,
         error_name="DocumentPollingLimitExceeded",
+        prefix="Document",
     )
 
     for choice in states["CheckTextractStatus"]["Choices"]:
         if choice["StringEquals"] == "IN_PROGRESS":
-            choice["Next"] = "CheckPollLimit"
+            choice["Next"] = "DocumentCheckPollLimit"
 
-    # Only retain the small reference and processing status.
     states["FinalizeDocument"]["ResultSelector"] = {
         "status.$": "$.status",
         "result_reference.$": "$.result_reference",
@@ -178,7 +185,7 @@ def build_vision_branch(
                 {
                     "Variable": "$.vision_poll.status",
                     "StringEquals": "IN_PROGRESS",
-                    "Next": "CheckPollLimit",
+                    "Next": "VisionCheckPollLimit",
                 },
                 {
                     "Variable": "$.vision_poll.status",
@@ -229,12 +236,13 @@ def build_vision_branch(
     }
 
     add_poll_limit(
-        states,
-        start_state="StartVisionInference",
-        wait_state="WaitForVision",
-        max_polls=max_polls,
-        error_name="VisionPollingLimitExceeded",
-    )
+    states,
+    start_state="StartVisionInference",
+    wait_state="WaitForVision",
+    max_polls=max_polls,
+    error_name="VisionPollingLimitExceeded",
+    prefix="Vision",
+)
 
     return {
         "StartAt": "StartVisionInference",

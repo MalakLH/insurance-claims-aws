@@ -119,23 +119,30 @@ def test_manifest_is_source_of_evidence(definition):
     ]["images.$"] == "$.processing.images"
 
 
+
 def test_polling_is_bounded(definition):
     branches = definition["States"][
         "ProcessEvidence"
     ]["Branches"]
 
-    for branch in branches:
+    for prefix, branch in zip(
+        ("Document", "Vision"),
+        branches,
+        strict=True,
+    ):
         states = branch["States"]
 
-        limit = states["CheckPollLimit"]["Choices"][0]
+        check_state = f"{prefix}CheckPollLimit"
+        exceeded_state = f"{prefix}PollingLimitExceeded"
+
+        limit = states[check_state]["Choices"][0]
 
         assert limit["NumericGreaterThanEquals"] == 150
 
-        assert limit["Next"] == "PollingLimitExceeded"
+        assert limit["Next"] == exceeded_state
 
-        assert states["PollingLimitExceeded"]["Type"] == (
-            "Fail"
-        )
+        assert states[exceeded_state]["Type"] == "Fail"
+
 
 
 def test_scoring_receives_both_results(definition):
@@ -243,3 +250,28 @@ def test_invalid_configuration(overrides):
 
     with pytest.raises(ValueError):
         build_claims_workflow(**arguments)
+
+def collect_state_names(definition):
+    names = []
+
+    for name, state in definition["States"].items():
+        names.append(name)
+
+        for branch in state.get("Branches", []):
+            names.extend(collect_state_names(branch))
+
+    return names
+
+
+def test_state_names_are_globally_unique(definition):
+    names = collect_state_names(definition)
+
+    duplicates = {
+        name
+        for name in names
+        if names.count(name) > 1
+    }
+
+    assert not duplicates, (
+        f"Duplicate state names: {sorted(duplicates)}"
+    )
