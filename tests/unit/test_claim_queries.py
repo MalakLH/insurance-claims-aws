@@ -85,7 +85,7 @@ def test_persisted_document_result(
     storage,
     reference,
 ):
-    repository.get_claim.return_value["document_reference"] = reference
+    repository.get_claim.return_value["document_result_reference"] = reference
 
     service = ClaimQueryService(repository, storage)
 
@@ -102,7 +102,7 @@ def test_wrong_result_bucket(
 ):
     reference["bucket"] = "other-bucket"
 
-    repository.get_claim.return_value["document_reference"] = reference
+    repository.get_claim.return_value["document_result_reference"] = reference
 
     service = ClaimQueryService(repository, storage)
 
@@ -119,7 +119,7 @@ def test_wrong_result_prefix(
 ):
     reference["key"] = "claims/OTHER/results/document.json"
 
-    repository.get_claim.return_value["document_reference"] = reference
+    repository.get_claim.return_value["document_result_reference"] = reference
 
     service = ClaimQueryService(repository, storage)
 
@@ -136,7 +136,7 @@ def test_unversioned_result(
 ):
     reference["version_id"] = version_id
 
-    repository.get_claim.return_value["document_reference"] = reference
+    repository.get_claim.return_value["document_result_reference"] = reference
 
     service = ClaimQueryService(repository, storage)
 
@@ -149,7 +149,7 @@ def test_result_claim_mismatch(
     storage,
     reference,
 ):
-    repository.get_claim.return_value["document_reference"] = reference
+    repository.get_claim.return_value["document_result_reference"] = reference
 
     storage.download_json.return_value = {
         "claim_id": "OTHER",
