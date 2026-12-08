@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, TypeAdapter
 
-from src.contracts.claim import ClaimId
+from src.contracts.claim import ClaimId, ClaimManifest
 from src.contracts.common import S3ObjectReference
 from src.contracts.decision import ClaimDecision
 from src.contracts.document import DocumentResult
@@ -381,11 +381,77 @@ def handle_failure(
     }
 
 
+def handle_start_processing(
+    event: dict[str, Any],
+) -> dict[str, Any]:
+    claim_id = CLAIM_ID_ADAPTER.validate_python(
+        event.get("claim_id")
+    )
+
+    execution_arn = require_string(
+        event,
+        "execution_arn",
+    )
+
+    reference = S3ObjectReference.model_validate(
+        event.get("manifest_reference")
+    )
+
+    if reference.bucket != get_settings().claims_bucket:
+        raise ValueError("Unexpected manifest bucket")
+
+    if reference.key != f"claims/{claim_id}/manifest.json":
+        raise ValueError("Unexpected manifest key")
+
+    if (
+        not reference.version_id
+        or reference.version_id.strip() in {"", "null"}
+    ):
+        raise ValueError("Manifest version is required")
+
+    manifest = ClaimManifest.model_validate(
+        S3Storage().download_json(reference)
+    )
+
+    if manifest.schema_version != "1.0":
+        raise ValueError("Unsupported manifest schema")
+
+    if manifest.claim_id != claim_id:
+        raise ValueError("Manifest claim ID mismatch")
+
+    repository = ClaimRepository()
+
+    record = repository.mark_processing(
+        claim_id=claim_id,
+        manifest_reference=reference,
+        execution_arn=execution_arn,
+    )
+
+    if record["status"] != ClaimStatus.PROCESSING.value:
+        raise ClaimStateError(
+            f"Cannot start processing from {record['status']}"
+        )
+
+    return {
+        "claim_id": claim_id,
+        "status": record["status"],
+        "document": manifest.document.model_dump(
+            mode="json"
+        ),
+        "images": [
+            image.model_dump(mode="json")
+            for image in manifest.images
+        ],
+    }
+
 def lambda_handler(
     event: dict[str, Any],
     context: Any,
 ) -> dict[str, Any]:
     action = event.get("action")
+
+    if action == "start_processing":
+        return handle_start_processing(event)
 
     if action == "finalize":
         return handle_finalize(event)

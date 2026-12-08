@@ -454,3 +454,128 @@ def test_unknown_action():
             {"action": "unknown"},
             None,
         )
+
+def make_start_event():
+    return {
+        "action": "start_processing",
+        "claim_id": CLAIM_ID,
+        "execution_arn": EXECUTION_ARN,
+        "manifest_reference": {
+            "bucket": BUCKET,
+            "key": f"claims/{CLAIM_ID}/manifest.json",
+            "version_id": "manifest-version",
+        },
+    }
+
+
+def make_manifest_payload():
+    return {
+        "schema_version": "1.0",
+        "claim_id": CLAIM_ID,
+        "claimant_id": "test-claimant",
+        "submitted_at": "2026-12-08T12:00:00Z",
+        "document": {
+            "bucket": BUCKET,
+            "key": f"claims/{CLAIM_ID}/documents/claim.pdf",
+            "version_id": "document-version",
+        },
+        "images": [
+            {
+                "bucket": BUCKET,
+                "key": f"claims/{CLAIM_ID}/images/damage.jpg",
+                "version_id": "image-version",
+            }
+        ],
+    }
+
+
+def test_start_processing(dependencies):
+    repository, storage = dependencies
+
+    event = make_start_event()
+    manifest = make_manifest_payload()
+
+    storage.download_json.return_value = manifest
+
+    repository.mark_processing.return_value = {
+        "claim_id": CLAIM_ID,
+        "status": "processing",
+        "execution_arn": EXECUTION_ARN,
+    }
+
+    output = handler.lambda_handler(event, None)
+
+    assert output["status"] == "processing"
+    assert output["claim_id"] == CLAIM_ID
+    assert output["document"] == manifest["document"]
+    assert output["images"] == manifest["images"]
+
+    repository.mark_processing.assert_called_once_with(
+        claim_id=CLAIM_ID,
+        manifest_reference=S3ObjectReference.model_validate(
+            event["manifest_reference"]
+        ),
+        execution_arn=EXECUTION_ARN,
+    )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("bucket", "wrong-bucket"),
+        ("key", "claims/OTHER/manifest.json"),
+        ("version_id", None),
+        ("version_id", "null"),
+    ],
+)
+def test_start_processing_rejects_invalid_manifest(
+    dependencies,
+    field,
+    value,
+):
+    repository, storage = dependencies
+
+    event = make_start_event()
+    event["manifest_reference"][field] = value
+
+    with pytest.raises(ValueError):
+        handler.lambda_handler(event, None)
+
+    storage.download_json.assert_not_called()
+    repository.mark_processing.assert_not_called()
+
+
+def test_start_processing_rejects_wrong_claim(
+    dependencies,
+):
+    repository, storage = dependencies
+
+    manifest = make_manifest_payload()
+    manifest["claim_id"] = "OTHER-CLAIM"
+
+    storage.download_json.return_value = manifest
+
+    with pytest.raises(ValueError, match="claim ID mismatch"):
+        handler.lambda_handler(make_start_event(), None)
+
+    repository.mark_processing.assert_not_called()
+
+
+def test_start_processing_rejects_terminal_claim(
+    dependencies,
+):
+    repository, storage = dependencies
+
+    storage.download_json.return_value = make_manifest_payload()
+
+    repository.mark_processing.return_value = {
+        "claim_id": CLAIM_ID,
+        "status": "fast_tracked",
+        "execution_arn": EXECUTION_ARN,
+    }
+
+    with pytest.raises(
+        ClaimStateError,
+        match="Cannot start processing",
+    ):
+        handler.lambda_handler(make_start_event(), None)
