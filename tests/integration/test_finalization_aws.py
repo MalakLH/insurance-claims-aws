@@ -1,5 +1,6 @@
 
 import json
+import os
 import time
 from pathlib import Path
 from uuid import uuid4
@@ -14,8 +15,11 @@ from src.contracts.enums import (
     RoutingDecision,
 )
 from src.contracts.vision import VisionResult
+from src.core.aws import get_aws_client
 from src.core.storage import S3Storage
-from src.finalization.handler import lambda_handler
+from src.finalization.handler import (
+    lambda_handler as local_lambda_handler,
+)
 from src.ingestion.repository import ClaimRepository
 
 pytestmark = [
@@ -27,10 +31,62 @@ ARTIFACT_DIRECTORY = Path(
     "data/generated/scoring_orchestration_smoke"
 )
 
+FINALIZATION_TEST_MODE = os.getenv(
+    "FINALIZATION_TEST_MODE",
+    "local",
+)
+
+FINALIZATION_FUNCTION = os.getenv(
+    "FINALIZATION_FUNCTION",
+    "insurance-claims-finalization",
+)
+
 OUTPUT_DIRECTORY = Path(
     "data/generated/finalization_smoke"
 )
 
+if FINALIZATION_TEST_MODE == "deployed":
+    OUTPUT_DIRECTORY = (
+        OUTPUT_DIRECTORY / "deployed"
+    )
+
+
+def lambda_handler(event, context):
+    """Execute the same tests locally or against AWS Lambda."""
+
+    if FINALIZATION_TEST_MODE == "local":
+        return local_lambda_handler(
+            event,
+            context,
+        )
+
+    if FINALIZATION_TEST_MODE != "deployed":
+        raise ValueError(
+            f"Unsupported test mode: "
+            f"{FINALIZATION_TEST_MODE}"
+        )
+
+    response = get_aws_client("lambda").invoke(
+        FunctionName=FINALIZATION_FUNCTION,
+        InvocationType="RequestResponse",
+        Payload=json.dumps(event).encode("utf-8"),
+    )
+
+    with response["Payload"] as stream:
+        raw_payload = stream.read()
+
+    assert response["StatusCode"] == 200
+
+    if response.get("FunctionError"):
+        pytest.fail(
+            raw_payload.decode(errors="replace")
+        )
+
+    output = json.loads(raw_payload)
+
+    assert isinstance(output, dict)
+
+    return output
 
 @pytest.fixture
 def repository():
