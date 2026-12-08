@@ -1,8 +1,9 @@
 """
 YOLOv11n damage detection module with CPU-optimized inference.
 
-Supports local file paths, raw image bytes, and S3 URIs. Maps YOLO class IDs
-to DamageType enums and normalizes bounding boxes to [0, 1] coordinates.
+Supports local file paths, raw image bytes, S3 URIs, and versioned S3
+references. Maps YOLO class IDs to DamageType enums and normalizes
+bounding boxes to [0, 1] coordinates.
 """
 
 import logging
@@ -12,7 +13,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-from src.contracts.claim import ClaimId
 from src.contracts.common import S3ObjectReference
 from src.contracts.enums import DamageType, ProcessingStatus
 from src.contracts.vision import (
@@ -94,33 +94,30 @@ def parse_s3_uri(s3_uri: str) -> tuple[str, str]:
     return bucket, key
 
 
-def download_s3_image(s3_uri: str) -> bytes:
-    """
-    Download image from S3.
-
-    Args:
-        s3_uri: S3 URI in format s3://bucket/key
-
-    Returns:
-        Image bytes
-
-    Raises:
-        ValueError: If URI is invalid
-        Exception: If download fails
-    """
+def download_s3_image(
+    s3_uri: str,
+    version_id: str | None = None,
+) -> bytes:
+    """Download an S3 image, optionally using its exact version."""
     import boto3
 
     bucket, key = parse_s3_uri(s3_uri)
+    params = {"Bucket": bucket, "Key": key}
+    if version_id is not None:
+        params["VersionId"] = version_id
 
-    logger.debug(f"Downloading s3://{bucket}/{key}")
+    logger.debug("Downloading s3://%s/%s version=%s", bucket, key, version_id)
     s3_client = boto3.client("s3")
-    response = s3_client.get_object(Bucket=bucket, Key=key)
-    return response["Body"].read()
+    response = s3_client.get_object(**params)
+    try:
+        return response["Body"].read()
+    finally:
+        response["Body"].close()
 
 
 def detect_damage(
     claim_id: str,
-    image_sources: list[str | bytes],
+    image_sources: list[str | bytes | S3ObjectReference],
     model: Any | None,
 ) -> VisionResult:
     """
@@ -130,7 +127,7 @@ def detect_damage(
 
     Args:
         claim_id: Claim identifier
-        image_sources: List of image sources (local paths, S3 URIs, or raw bytes)
+        image_sources: Local paths, raw bytes, S3 URIs, or versioned S3 references
         model: Loaded YOLO model instance (or None for fallback mode)
 
     Returns:
@@ -165,6 +162,7 @@ def detect_damage(
         )
 
     image_results: list[ImageAnalysisResult] = []
+    processing_warnings: list[str] = []
 
     for image_idx, source in enumerate(image_sources):
         temp_file = None
@@ -174,39 +172,51 @@ def detect_damage(
             bucket = "local"
             key = ""
             is_synthetic_ref = False
+            version_id = None
 
-            if isinstance(source, bytes):
-                # Raw image bytes - write to temp file
-                temp_file = tempfile.NamedTemporaryFile(
+            if isinstance(source, S3ObjectReference):
+                bucket, key = source.bucket, source.key
+                version_id = source.version_id
+                if not version_id or not version_id.strip() or version_id == "null":
+                    raise ValueError("A valid S3 version_id is required")
+
+                image_bytes = download_s3_image(source.uri, version_id=version_id)
+                with tempfile.NamedTemporaryFile(
                     suffix=".jpg", delete=False
-                )
-                temp_file.write(source)
-                temp_file.close()
-                inference_path = temp_file.name
+                ) as temp_file:
+                    temp_file.write(image_bytes)
+                    inference_path = temp_file.name
+
+            elif isinstance(source, bytes):
                 key = f"bytes_{claim_id}_{image_idx}"
                 is_synthetic_ref = True
+                with tempfile.NamedTemporaryFile(
+                    suffix=".jpg", delete=False
+                ) as temp_file:
+                    temp_file.write(source)
+                    inference_path = temp_file.name
 
             elif isinstance(source, str):
                 if source.startswith("s3://"):
-                    # S3 URI - download to temp file
                     bucket, key = parse_s3_uri(source)
                     image_bytes = download_s3_image(source)
-                    temp_file = tempfile.NamedTemporaryFile(
+                    with tempfile.NamedTemporaryFile(
                         suffix=".jpg", delete=False
-                    )
-                    temp_file.write(image_bytes)
-                    temp_file.close()
-                    inference_path = temp_file.name
+                    ) as temp_file:
+                        temp_file.write(image_bytes)
+                        inference_path = temp_file.name
                 else:
-                    # Local file path
                     inference_path = source
-                    bucket = "local"
-                    # Use absolute path for local files
                     key = str(Path(source).resolve())
                     is_synthetic_ref = True
 
             else:
-                logger.error(f"Unsupported source type: {type(source)}")
+                warning = (
+                    f"Unsupported source type at index {image_idx}: "
+                    f"{type(source).__name__}"
+                )
+                logger.error(warning)
+                processing_warnings.append(warning)
                 continue
 
             # Run YOLO inference
@@ -231,10 +241,10 @@ def detect_damage(
                         # Extract class ID, confidence, and coordinates
                         cls_id = int(box.cls.item())
                         conf = float(box.conf.item())
-                        
+
                         # Handle both tensor and list formats
                         xyxy_raw = box.xyxy[0]
-                        if hasattr(xyxy_raw, 'tolist'):
+                        if hasattr(xyxy_raw, "tolist"):
                             xyxy = xyxy_raw.tolist()  # Tensor -> list
                         else:
                             xyxy = xyxy_raw  # Already a list
@@ -286,9 +296,11 @@ def detect_damage(
                 image_warnings.append(
                     "Image processed from local source, S3 reference is synthetic"
                 )
-            
+
             image_result = ImageAnalysisResult(
-                image=S3ObjectReference(bucket=bucket, key=key),
+                image=S3ObjectReference(
+                    bucket=bucket, key=key, version_id=version_id
+                ),
                 status=ProcessingStatus.SUCCESS,
                 detections=detections,
                 warnings=image_warnings,
@@ -300,7 +312,11 @@ def detect_damage(
             # Add failed image result
             try:
                 is_synthetic_ref = False
-                if isinstance(source, str) and source.startswith("s3://"):
+                version_id = None
+                if isinstance(source, S3ObjectReference):
+                    bucket, key = source.bucket, source.key
+                    version_id = source.version_id
+                elif isinstance(source, str) and source.startswith("s3://"):
                     bucket, key = parse_s3_uri(source)
                 elif isinstance(source, str):
                     bucket, key = "local", str(Path(source).resolve())
@@ -317,20 +333,27 @@ def detect_damage(
 
                 image_results.append(
                     ImageAnalysisResult(
-                        image=S3ObjectReference(bucket=bucket, key=key),
+                        image=S3ObjectReference(
+                            bucket=bucket, key=key, version_id=version_id
+                        ),
                         status=ProcessingStatus.FAILED,
                         detections=[],
                         warnings=failure_warnings,
                     )
                 )
-            except Exception:
-                pass
+            except Exception as reference_error:
+                warning = (
+                    f"Could not create failed image result for index "
+                    f"{image_idx}: {reference_error}"
+                )
+                logger.error(warning)
+                processing_warnings.append(warning)
         finally:
             # Clean up temp file in all cases (success, failure, or error)
             if temp_file is not None:
                 try:
                     os.unlink(temp_file.name)
-                except Exception as e:
+                except OSError as e:
                     logger.warning(f"Failed to delete temp file: {e}")
 
     # Compute overall confidence
@@ -349,7 +372,7 @@ def detect_damage(
         for img in image_results
         if img.status == ProcessingStatus.SUCCESS
     )
-    if success_count == len(image_results) and len(image_results) > 0:
+    if success_count == len(image_sources):
         status = ProcessingStatus.SUCCESS
     elif success_count == 0:
         status = ProcessingStatus.FAILED
@@ -365,6 +388,7 @@ def detect_damage(
         model_version=MODEL_VERSION,
         images=image_results,
         overall_confidence=overall_confidence,
+        warnings=processing_warnings,
         processing_time_ms=elapsed_ms,
     )
 
@@ -390,14 +414,14 @@ class DamageDetector:
         return self.model is not None
 
     def detect(
-        self, claim_id: str, image_sources: list[str | bytes]
+        self, claim_id: str, image_sources: list[str | bytes | S3ObjectReference]
     ) -> VisionResult:
         """
         Run damage detection on images.
 
         Args:
             claim_id: Claim identifier
-            image_sources: List of image sources (paths, S3 URIs, or bytes)
+            image_sources: Local paths, raw bytes, S3 URIs, or versioned S3 references
 
         Returns:
             VisionResult with detections
