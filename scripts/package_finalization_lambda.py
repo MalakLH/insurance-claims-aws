@@ -21,6 +21,7 @@ SOURCE_PACKAGES = (
     "normalization",
     "genai",
     "ingestion",
+    "documents",
 )
 
 IGNORE_PATTERNS = shutil.ignore_patterns(
