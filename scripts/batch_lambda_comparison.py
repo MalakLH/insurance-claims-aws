@@ -15,7 +15,7 @@ import os
 import sys
 import time
 from pathlib import Path
-from typing import List, Dict, Any
+from typing import Any
 
 import boto3
 import cv2
@@ -63,7 +63,7 @@ def print_banner(text, color="cyan"):
     print(f"{'=' * 80}{reset}\n")
 
 
-def create_claim_scenario(case_name: str, severity: str, visual_severity_score: float) -> Dict[str, Any]:
+def create_claim_scenario(case_name: str, severity: str, visual_severity_score: float) -> dict[str, Any]:
     """
     Create realistic claim scenarios for each test case.
     Mix of legitimate claims and suspicious fraud cases.
@@ -160,7 +160,7 @@ def create_claim_scenario(case_name: str, severity: str, visual_severity_score: 
     }
 
 
-def run_local_yolo(detector: DamageDetector, image_path: str, claim_id: str) -> Dict[str, Any]:
+def run_local_yolo(detector: DamageDetector, image_path: str, claim_id: str) -> dict[str, Any]:
     """Run local YOLO inference on image."""
     result = detector.detect(claim_id=claim_id, image_sources=[image_path])
     
@@ -199,7 +199,7 @@ def run_local_yolo(detector: DamageDetector, image_path: str, claim_id: str) -> 
     }
 
 
-def invoke_lambda_scoring(lambda_client, vision_result: Dict[str, Any], claim: Dict[str, Any]) -> tuple:
+def invoke_lambda_scoring(lambda_client, vision_result: dict[str, Any], claim: dict[str, Any]) -> tuple:
     """Invoke live AWS Lambda and return (result, latency_ms)."""
     payload = {
         "claim": claim,
@@ -225,9 +225,9 @@ def invoke_lambda_scoring(lambda_client, vision_result: Dict[str, Any], claim: D
 
 def draw_annotated_image(
     image_path: str,
-    vision_result: Dict[str, Any],
-    scoring_result: Dict[str, Any],
-    claim: Dict[str, Any],
+    vision_result: dict[str, Any],
+    scoring_result: dict[str, Any],
+    claim: dict[str, Any],
     output_path: str,
     case_name: str
 ):
@@ -377,7 +377,7 @@ def draw_annotated_image(
     return output_path
 
 
-def create_grid_collage(image_paths: List[str], output_path: str):
+def create_grid_collage(image_paths: list[str], output_path: str):
     """Create 2x3 grid collage of all annotated images."""
     # Load images
     images = [cv2.imread(p) for p in image_paths]
@@ -449,7 +449,7 @@ def main():
     print_banner("STEP 1: Initialize Local YOLO Detector", "cyan")
     print(f"[*] Loading YOLOv11n model: {MODEL_PATH}")
     detector = DamageDetector(MODEL_PATH)
-    print(f"[OK] Model loaded")
+    print("[OK] Model loaded")
     
     # Initialize AWS Lambda client
     print_banner("STEP 2: Initialize AWS Lambda Client", "cyan")
@@ -474,7 +474,7 @@ def main():
             continue
         
         # Run local YOLO
-        print(f"      [*] Running local YOLO inference...")
+        print("      [*] Running local YOLO inference...")
         # Use safe claim_id (alphanumeric only)
         safe_claim_id = f"CLAIM_{i:03d}"
         vision_result = run_local_yolo(detector, image_path, safe_claim_id)
@@ -493,7 +493,7 @@ def main():
         description = claim_data["description"]
         
         # Invoke Lambda
-        print(f"      [*] Invoking AWS Lambda...")
+        print("      [*] Invoking AWS Lambda...")
         try:
             scoring_result, latency_ms = invoke_lambda_scoring(lambda_client, vision_result, claim)
             print(f"      [OK] Lambda responded in {latency_ms:.0f}ms")
@@ -542,15 +542,15 @@ def main():
     if len(annotated_images) == 6:
         print_banner("STEP 4: Create Grid Collage", "cyan")
         grid_path = os.path.join(OUTPUT_DIR, "all_cases_grid.jpg")
-        print(f"[*] Creating 2x3 grid collage...")
+        print("[*] Creating 2x3 grid collage...")
         create_grid_collage(annotated_images, grid_path)
         print(f"[OK] Saved to {grid_path}")
         
         # Open grid
-        print(f"[*] Opening grid collage...")
+        print("[*] Opening grid collage...")
         try:
             os.startfile(grid_path)
-            print(f"[OK] Grid opened")
+            print("[OK] Grid opened")
         except Exception as e:
             print(f"[WARN] Could not open grid: {e}")
     

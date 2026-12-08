@@ -47,7 +47,7 @@ def check_validation_distribution():
     with open(metrics_path) as f:
         metrics = json.load(f)
     
-    print(f"\n[INFO] Training Metrics:")
+    print("\n[INFO] Training Metrics:")
     print(f"  PR-AUC: {metrics.get('pr_auc', 'N/A')}")
     print(f"  ROC-AUC: {metrics.get('roc_auc', 'N/A')}")
     print(f"  Feature count: {metrics.get('n_features', 'N/A')}")
@@ -75,7 +75,7 @@ def check_validation_distribution():
         fraud_rate = df["fraud_flag"].mean()
         print(f"\n[INFO] Fraud rate in data: {fraud_rate:.2%} ({df['fraud_flag'].sum()} / {len(df)})")
     else:
-        print(f"\n[WARN] No 'fraud_flag' column - cannot analyze by true labels")
+        print("\n[WARN] No 'fraud_flag' column - cannot analyze by true labels")
     
     # Get expected feature columns
     feature_cols = metrics.get("feature_columns", [])
@@ -100,7 +100,7 @@ def check_validation_distribution():
         y_pred_proba = pipeline.predict_proba(X)[:, 1]
         
         print(f"\n[OK] Generated {len(y_pred_proba)} predictions")
-        print(f"\n=== Fraud Probability Distribution ===")
+        print("\n=== Fraud Probability Distribution ===")
         print(f"Min:    {np.min(y_pred_proba):.4f} ({np.min(y_pred_proba)*100:.2f}%)")
         print(f"P10:    {np.percentile(y_pred_proba, 10):.4f} ({np.percentile(y_pred_proba, 10)*100:.2f}%)")
         print(f"P25:    {np.percentile(y_pred_proba, 25):.4f} ({np.percentile(y_pred_proba, 25)*100:.2f}%)")
@@ -124,7 +124,7 @@ def check_validation_distribution():
         
         # By fraud flag if available
         if "fraud_flag" in df.columns:
-            print(f"\n=== Separation by True Fraud Label ===")
+            print("\n=== Separation by True Fraud Label ===")
             
             fraud_true = y_pred_proba[df["fraud_flag"] == 1]
             fraud_false = y_pred_proba[df["fraud_flag"] == 0]
@@ -313,7 +313,7 @@ def test_mismatch_scenarios():
                 
                 # Top SHAP reasons
                 if result.fraud and result.fraud.risk_factors:
-                    print(f"  Top 3 SHAP:")
+                    print("  Top 3 SHAP:")
                     for i, reason in enumerate(result.fraud.risk_factors[:3], 1):
                         print(f"    {i}. {reason}")
                 
@@ -325,7 +325,7 @@ def test_mismatch_scenarios():
                     "severity_score": severity_score
                 })
             else:
-                print(f"  [ERROR] Fraud scoring failed")
+                print("  [ERROR] Fraud scoring failed")
                 
         except Exception as e:
             print(f"  [ERROR] {e}")

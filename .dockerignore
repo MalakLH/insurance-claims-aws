@@ -1,0 +1,41 @@
+# Exclude everything by default
+**
+
+# Docker build configuration
+!docker/
+!docker/scoring/
+!docker/scoring/Dockerfile
+!docker/scoring/requirements.txt
+!docker/vision/
+!docker/vision/Dockerfile
+!docker/vision/requirements.txt
+
+# Application source code
+!src/
+!src/contracts/
+!src/contracts/**
+!src/core/
+!src/core/**
+!src/scoring/
+!src/scoring/**
+!src/vision/
+!src/vision/**
+
+# Required trained model artifacts
+!artifacts/
+!artifacts/fraud_xgb_v1/
+!artifacts/fraud_xgb_v1/fraud_pipeline.joblib
+!artifacts/fraud_xgb_v1/fraud_xgb_booster.ubj
+!artifacts/fraud_xgb_v1/metrics.json
+
+!artifacts/yolo_cardd_v1/
+!artifacts/yolo_cardd_v1/weights/
+!artifacts/yolo_cardd_v1/weights/best.pt
+!artifacts/yolo_cardd_v1/metrics.json
+
+# Exclude caches and sensitive files
+**/__pycache__
+**/*.pyc
+**/.env
+**/*.pem
+**/*.key

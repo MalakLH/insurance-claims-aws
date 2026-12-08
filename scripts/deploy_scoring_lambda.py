@@ -15,10 +15,8 @@ import json
 import subprocess
 import sys
 import time
-from pathlib import Path
 
 import boto3
-from botocore.exceptions import ClientError
 
 # Configuration
 DEFAULT_FUNCTION_NAME = "insurance-claims-scoring-fn"
@@ -49,7 +47,7 @@ def create_ecr_repo_if_needed(ecr_client, repo_name: str) -> str:
 
 def build_and_push_image(repo_uri: str, region: str) -> str:
     """Build Docker image and push to ECR, return full image URI with tag."""
-    print(f"\n[*] Building Docker image for linux/amd64...")
+    print("\n[*] Building Docker image for linux/amd64...")
 
     # Build with buildx for Lambda compatibility
     build_cmd = [
@@ -69,7 +67,7 @@ def build_and_push_image(repo_uri: str, region: str) -> str:
 
     result = subprocess.run(build_cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
     if result.returncode != 0:
-        print(f"[ERROR] Docker build failed:")
+        print("[ERROR] Docker build failed:")
         if result.stderr:
             print(result.stderr[:2000])  # Limit output to avoid encoding issues
         sys.exit(1)
@@ -77,17 +75,17 @@ def build_and_push_image(repo_uri: str, region: str) -> str:
     print(f"[OK] Docker image built: scoring-lambda:{IMAGE_TAG}")
 
     # Login to ECR
-    print(f"\n[*] Logging into ECR...")
+    print("\n[*] Logging into ECR...")
     account_id = repo_uri.split(".")[0]
     login_cmd = f"aws ecr get-login-password --region {region} | docker login --username AWS --password-stdin {account_id}.dkr.ecr.{region}.amazonaws.com"
 
     result = subprocess.run(login_cmd, shell=True, capture_output=True, text=True, encoding='utf-8', errors='replace')
     if result.returncode != 0:
-        print(f"[ERROR] ECR login failed:")
+        print("[ERROR] ECR login failed:")
         print(result.stderr)
         sys.exit(1)
 
-    print(f"[OK] Logged into ECR")
+    print("[OK] Logged into ECR")
 
     # Tag image
     image_uri = f"{repo_uri}:{IMAGE_TAG}"
@@ -95,19 +93,19 @@ def build_and_push_image(repo_uri: str, region: str) -> str:
 
     result = subprocess.run(tag_cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
     if result.returncode != 0:
-        print(f"[ERROR] Docker tag failed:")
+        print("[ERROR] Docker tag failed:")
         print(result.stderr)
         sys.exit(1)
 
     print(f"[*] Tagged image: {image_uri}")
 
     # Push image
-    print(f"\n[*] Pushing image to ECR (this may take 1-2 minutes)...")
+    print("\n[*] Pushing image to ECR (this may take 1-2 minutes)...")
     push_cmd = ["docker", "push", image_uri]
 
     result = subprocess.run(push_cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
     if result.returncode != 0:
-        print(f"[ERROR] Docker push failed:")
+        print("[ERROR] Docker push failed:")
         print(result.stderr)
         sys.exit(1)
 
@@ -124,14 +122,14 @@ def create_or_update_lambda(
         response = lambda_client.get_function(FunctionName=function_name)
         function_arn = response["Configuration"]["FunctionArn"]
 
-        print(f"\n[*] Lambda function exists, updating...")
+        print("\n[*] Lambda function exists, updating...")
 
         # Update function code
         lambda_client.update_function_code(
             FunctionName=function_name, ImageUri=image_uri
         )
 
-        print(f"[OK] Function code updated")
+        print("[OK] Function code updated")
 
         # Update function configuration
         lambda_client.update_function_configuration(
@@ -143,7 +141,7 @@ def create_or_update_lambda(
             },
         )
 
-        print(f"[OK] Function configuration updated")
+        print("[OK] Function configuration updated")
 
     except lambda_client.exceptions.ResourceNotFoundException:
         print(f"\n[*] Creating Lambda function: {function_name}")
@@ -164,7 +162,7 @@ def create_or_update_lambda(
         print(f"[OK] Lambda function created: {function_arn}")
 
     # Wait for function to become active
-    print(f"\n[*] Waiting for function to become active...")
+    print("\n[*] Waiting for function to become active...")
     max_wait = 60
     start_wait = time.time()
 
@@ -177,7 +175,7 @@ def create_or_update_lambda(
             print(f"[OK] Function active after {elapsed:.1f}s")
             break
         elif state == "Failed":
-            print(f"[ERROR] Function state is Failed")
+            print("[ERROR] Function state is Failed")
             sys.exit(1)
 
         time.sleep(2)
@@ -189,7 +187,7 @@ def create_or_update_lambda(
 
 def test_invoke_lambda(lambda_client, function_name: str):
     """Test Lambda function with realistic payload, measure cold and warm latency."""
-    print(f"\n[*] Testing Lambda function with Step Functions payload...")
+    print("\n[*] Testing Lambda function with Step Functions payload...")
 
     # Realistic test payload
     test_payload = {
@@ -233,7 +231,7 @@ def test_invoke_lambda(lambda_client, function_name: str):
     }
 
     # Cold start invoke
-    print(f"\n[1] Cold start invoke...")
+    print("\n[1] Cold start invoke...")
     start_cold = time.time()
 
     response = lambda_client.invoke(
@@ -268,12 +266,12 @@ def test_invoke_lambda(lambda_client, function_name: str):
 
     # Print SHAP reason codes
     if result.get("fraud") and result["fraud"].get("risk_factors"):
-        print(f"    Top SHAP reason codes:")
+        print("    Top SHAP reason codes:")
         for i, reason in enumerate(result["fraud"]["risk_factors"][:3], 1):
             print(f"      [{i}] {reason}")
 
     # Warm invoke
-    print(f"\n[2] Warm invoke (cached model)...")
+    print("\n[2] Warm invoke (cached model)...")
     start_warm = time.time()
 
     response = lambda_client.invoke(
@@ -314,7 +312,7 @@ def main():
     account_id = sts_client.get_caller_identity()["Account"]
     role_arn = f"arn:aws:iam::{account_id}:role/LabRole"
 
-    print(f"=== AWS Lambda Scoring Deployment ===")
+    print("=== AWS Lambda Scoring Deployment ===")
     print(f"Function: {args.function_name}")
     print(f"Region: {args.region}")
     print(f"Account: {account_id}")
@@ -335,7 +333,7 @@ def main():
     if not args.no_test_invoke:
         test_invoke_lambda(lambda_client, args.function_name)
 
-    print(f"\n=== Deployment Complete ===")
+    print("\n=== Deployment Complete ===")
     print(f"ECR Image: {image_uri}")
     print(f"Lambda ARN: {function_arn}")
     print(f"Function: {args.function_name}")

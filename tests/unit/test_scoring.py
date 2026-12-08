@@ -21,7 +21,6 @@ from src.scoring.severity import (
     score_visual_severity,
 )
 
-
 # ========== Fixtures ==========
 
 

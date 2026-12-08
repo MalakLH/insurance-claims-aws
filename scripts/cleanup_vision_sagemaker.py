@@ -51,7 +51,7 @@ def deregister_autoscaling(endpoint_name: str, region: str):
             ResourceId=resource_id,
             ScalableDimension="sagemaker:variant:DesiredInstanceCount",
         )
-        print(f"✓ Deregistered scalable target")
+        print("✓ Deregistered scalable target")
     except ClientError as e:
         if e.response["Error"]["Code"] == "ObjectNotFoundException":
             print("✓ No scalable target to deregister")

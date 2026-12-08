@@ -8,14 +8,10 @@ Usage:
     python scripts/prepare_data.py
 """
 
-import json
 import random
-from collections import defaultdict
 from pathlib import Path
-from typing import Any
 
 import pandas as pd
-import pyarrow.parquet as pq
 import yaml
 from pycocotools.coco import COCO
 from sklearn.model_selection import train_test_split
@@ -99,7 +95,7 @@ def load_and_clean_insurance_data() -> pd.DataFrame:
         if "AUTHORITY_CONTACTED" in motor_df.columns:
             motor_df["AUTHORITY_CONTACTED"] = motor_df["AUTHORITY_CONTACTED"].fillna("None")
         
-        print(f"[OK] Imputed missing values (categorical: 'Unknown'/'None')")
+        print("[OK] Imputed missing values (categorical: 'Unknown'/'None')")
 
     return motor_df
 
@@ -199,7 +195,7 @@ def link_claims_to_images(
         "test": list((CARDD_ROOT / "test2017").glob("*.jpg")),
     }
 
-    print(f"[OK] CarDD images available:")
+    print("[OK] CarDD images available:")
     print(f"  - train2017: {len(cardd_splits['train']):,} images")
     print(f"  - val2017: {len(cardd_splits['val']):,} images")
     print(f"  - test2017: {len(cardd_splits['test']):,} images")
@@ -221,11 +217,6 @@ def link_claims_to_images(
     print(f"  - test2017: {len(test_ratios)} images with computed ratios")
 
     # Severity -> number of images mapping
-    severity_map = {
-        "Minor Loss": 1,
-        "Major Loss": 2,
-        "Total Loss": 3,
-    }
 
     def link_split(df: pd.DataFrame, split_name: str, image_paths: list[Path], area_ratios: dict) -> pd.DataFrame:
         """
@@ -427,8 +418,8 @@ def create_yolo_dataset() -> None:
     # Create image symlinks (required for YOLO to find labels via /images/ -> /labels/ path swap)
     print("\n[OK] Creating image symlinks for YOLO path resolution...")
     
-    import sys
     import os
+    import sys
     
     yolo_images_root = OUTPUT_ROOT / "yolo" / "images"
     can_create_symlinks = True
@@ -487,7 +478,7 @@ def create_yolo_dataset() -> None:
             "nc": 6,
             "names": ["dent", "scratch", "crack", "glass_shatter", "lamp_broken", "tire_flat"],
         }
-        print(f"\n[OK] Using symlinked images/ structure (YOLO will auto-discover labels/)")
+        print("\n[OK] Using symlinked images/ structure (YOLO will auto-discover labels/)")
     else:
         # Fallback: use absolute paths to original images + explicit labels path
         data_yaml = {
@@ -498,7 +489,7 @@ def create_yolo_dataset() -> None:
             "nc": 6,
             "names": ["dent", "scratch", "crack", "glass_shatter", "lamp_broken", "tire_flat"],
         }
-        print(f"\n[WARN] Using absolute paths (Windows fallback - notebook will recreate symlinks)")
+        print("\n[WARN] Using absolute paths (Windows fallback - notebook will recreate symlinks)")
 
     yaml_path = OUTPUT_ROOT / "yolo" / "data.yaml"
     yaml_path.parent.mkdir(parents=True, exist_ok=True)
@@ -522,16 +513,16 @@ def print_summary() -> None:
 
     print("\nOutputs created:")
     print(f"  1. {OUTPUT_ROOT.relative_to(WORKSPACE_ROOT) / 'linked_claims.parquet'}")
-    print(f"     - Motor claims with fraud labels + linked CarDD image IDs")
+    print("     - Motor claims with fraud labels + linked CarDD image IDs")
 
     print(f"\n  2. {OUTPUT_ROOT.relative_to(WORKSPACE_ROOT) / 'splits' / '*.csv'}")
-    print(f"     - train.csv, val.csv, test.csv (stratified on fraud_label)")
+    print("     - train.csv, val.csv, test.csv (stratified on fraud_label)")
 
     print(f"\n  3. {OUTPUT_ROOT.relative_to(WORKSPACE_ROOT) / 'yolo' / 'labels' / '*' / '*.txt'}")
-    print(f"     - YOLO-format annotation files (images NOT duplicated)")
+    print("     - YOLO-format annotation files (images NOT duplicated)")
 
     print(f"\n  4. {OUTPUT_ROOT.relative_to(WORKSPACE_ROOT) / 'yolo' / 'data.yaml'}")
-    print(f"     - YOLO dataset config (points to original image locations)")
+    print("     - YOLO dataset config (points to original image locations)")
 
     print("\nNext steps:")
     print("  - Upload to Google Drive / Kaggle for Colab/Kaggle notebook training")

@@ -11,7 +11,7 @@ Tests cover:
 """
 
 import os
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import Mock, patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -544,7 +544,7 @@ def test_smoke_real_inference():
     assert result.processing_time_ms > 0
     assert len(result.images) == 1
 
-    print(f"\n=== Smoke Test Result ===")
+    print("\n=== Smoke Test Result ===")
     print(f"Status: {result.status}")
     print(f"Processing time: {result.processing_time_ms}ms")
     print(f"Detections: {len(result.images[0].detections)}")

@@ -3,7 +3,6 @@ Quick smoke test for vision inference with real YOLOv11n weights.
 Tests end-to-end inference on a CarDD test image.
 """
 
-import json
 import time
 from pathlib import Path
 
@@ -126,7 +125,7 @@ def main():
     if all_passed:
         print("🎉 SMOKE TEST PASSED!")
         print()
-        print(f"Performance Summary:")
+        print("Performance Summary:")
         print(f"  - Model load: {load_time:.0f}ms")
         print(f"  - Inference: {inference_time:.0f}ms")
         print(f"  - Total: {load_time + inference_time:.0f}ms")

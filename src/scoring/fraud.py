@@ -21,7 +21,6 @@ import shap
 import xgboost as xgb
 
 from src.contracts.document import NormalizedClaimFields
-from src.contracts.enums import SeverityLevel
 from src.contracts.scoring import FraudResult
 from src.contracts.vision import VisionResult
 
@@ -107,7 +106,7 @@ def load_fraud_model(artifacts_dir: str = "artifacts/fraud_xgb_v1") -> tuple:
         )
 
     try:
-        with open(metrics_path, "r") as f:
+        with open(metrics_path) as f:
             metadata = json.load(f)
         logger.debug(f"Loaded metadata from {metrics_path}")
     except Exception as e:

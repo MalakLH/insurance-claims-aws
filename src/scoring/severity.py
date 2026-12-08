@@ -10,8 +10,8 @@ the final score is normalized to [0, 1] and mapped to categorical severity level
 import numpy as np
 
 from src.contracts.enums import DamageType, SeverityLevel
-from src.contracts.vision import VisionResult
 from src.contracts.scoring import SeverityResult
+from src.contracts.vision import VisionResult
 
 # Damage type severity weights based on repair cost and safety impact
 # Higher weights indicate more severe damage types

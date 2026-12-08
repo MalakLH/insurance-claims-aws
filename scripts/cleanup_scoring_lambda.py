@@ -6,7 +6,6 @@ Preserves ECR images by default for faster redeployments.
 """
 
 import argparse
-import sys
 
 import boto3
 from botocore.exceptions import ClientError
@@ -70,26 +69,26 @@ def main():
     lambda_client = boto3.client("lambda", region_name=args.region)
     ecr_client = boto3.client("ecr", region_name=args.region)
 
-    print(f"=== Cleaning up AWS Lambda Resources ===")
+    print("=== Cleaning up AWS Lambda Resources ===")
     print(f"Function: {args.function_name}")
     print(f"Region: {args.region}")
 
     # Delete Lambda function
-    print(f"\n=== Lambda Function ===")
+    print("\n=== Lambda Function ===")
     delete_lambda_function(lambda_client, args.function_name)
 
     # Optionally delete ECR repository
     if args.delete_ecr:
-        print(f"\n=== ECR Repository ===")
+        print("\n=== ECR Repository ===")
         delete_ecr_repository(ecr_client, args.ecr_repo)
     else:
-        print(f"\n=== ECR Repository ===")
+        print("\n=== ECR Repository ===")
         print(
             f"✓ Preserved ECR repository: {args.ecr_repo} (use --delete-ecr to remove)"
         )
 
     print(f"\n{'=' * 60}")
-    print(f"✓ Cleanup Complete!")
+    print("✓ Cleanup Complete!")
     print(f"{'=' * 60}")
 
 

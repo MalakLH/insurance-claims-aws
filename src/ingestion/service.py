@@ -6,6 +6,7 @@ from typing import Any
 from botocore.exceptions import ClientError
 
 from src.contracts.claim import ClaimManifest
+from src.contracts.common import S3ObjectReference
 from src.contracts.enums import ClaimStatus
 from src.core.aws import get_aws_client
 from src.core.config import get_settings
@@ -28,14 +29,18 @@ class IngestionResult:
     execution_reused: bool
 
 
+
 def build_workflow_input(
     manifest: ClaimManifest,
+    manifest_reference: S3ObjectReference,
 ) -> str:
-    """Build deterministic input for the document workflow."""
+    """Build deterministic input for the complete claims workflow."""
 
     payload = {
         "claim_id": manifest.claim_id,
-        "document": manifest.document.model_dump(mode="json"),
+        "manifest_reference": manifest_reference.model_dump(
+            mode="json"
+        ),
     }
 
     return json.dumps(
@@ -167,18 +172,25 @@ class IngestionService:
         if datetime.now(UTC) - created_at >= MAX_RECOVERY_AGE:
             raise ClaimStateError("Submission is too old for automatic recovery")
 
-        workflow_input = build_workflow_input(manifest)
+        workflow_input = build_workflow_input(
+    manifest,
+    upload_event.manifest_reference,
+)
 
         execution_arn, execution_reused = self.start_or_recover_execution(
             execution_name=item["execution_name"],
             workflow_input=workflow_input,
         )
 
-        updated = self.repository.mark_processing(
-            claim_id=manifest.claim_id,
-            manifest_reference=upload_event.manifest_reference,
-            execution_arn=execution_arn,
+        
+        updated = self.repository.get_claim(
+            manifest.claim_id
         )
+
+        if updated is None:
+            raise ClaimStateError(
+                "Registered claim could not be retrieved"
+            )
 
         return IngestionResult(
             claim_id=manifest.claim_id,
@@ -187,3 +199,4 @@ class IngestionService:
             registration_created=registration.created,
             execution_reused=execution_reused,
         )
+

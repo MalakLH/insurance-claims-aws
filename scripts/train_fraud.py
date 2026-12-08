@@ -435,7 +435,7 @@ def compute_shap_explanations(
     xgb_classifier = base_estimator.named_steps["classifier"]
 
     # Transform the data through preprocessing
-    X_train_transformed = base_estimator.named_steps["preprocessor"].transform(X_train)
+    base_estimator.named_steps["preprocessor"].transform(X_train)
     X_test_transformed = base_estimator.named_steps["preprocessor"].transform(X_test)
 
     # Get feature names after one-hot encoding

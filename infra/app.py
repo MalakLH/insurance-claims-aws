@@ -176,7 +176,7 @@ def main() -> None:
 
             state_machine_arn = (
                 f"arn:aws:states:{region}:{account_id}:"
-                "stateMachine:insurance-claims-document-workflow"
+                "stateMachine:insurance-claims-workflow"
             )
 
             ingestion_stack = IngestionStack(

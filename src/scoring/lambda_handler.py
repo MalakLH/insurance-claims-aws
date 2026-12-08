@@ -24,7 +24,6 @@ import os
 from typing import Any
 
 from src.contracts.document import NormalizedClaimFields
-from src.contracts.enums import ProcessingStatus
 from src.contracts.vision import VisionResult
 from src.scoring import fraud, service
 

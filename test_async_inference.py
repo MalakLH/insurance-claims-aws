@@ -1,10 +1,10 @@
 """
 Test SageMaker async inference with proper S3 upload/download flow.
 """
-import boto3
 import json
 import time
-from pathlib import Path
+
+import boto3
 
 # Configuration
 REGION = "us-east-1"
@@ -41,7 +41,7 @@ def main():
     output_key = output_uri.replace(f"s3://{BUCKET}/", "")
     
     # 3. Poll for result
-    print(f"[3] Polling for result (timeout 120s)...")
+    print("[3] Polling for result (timeout 120s)...")
     poll_start = time.time()
     max_wait = 120
     
@@ -62,7 +62,7 @@ def main():
             if result_json["status"] in ["success", "SUCCESS"]:
                 assert "images" in result_json, "Missing 'images' field"
                 assert isinstance(result_json["images"], list), "'images' must be a list"
-                print(f"\n[OK] Contract validation PASSED")
+                print("\n[OK] Contract validation PASSED")
                 print(f"     Images processed: {len(result_json['images'])}")
                 total_detections = sum(len(img.get("detections", [])) for img in result_json["images"])
                 print(f"     Total detections: {total_detections}")

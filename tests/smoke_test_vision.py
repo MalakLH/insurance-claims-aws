@@ -6,7 +6,6 @@ Loads the real YOLOv11n model and runs inference on a test image,
 then prints the VisionResult as JSON.
 """
 
-import glob
 import json
 import sys
 from pathlib import Path

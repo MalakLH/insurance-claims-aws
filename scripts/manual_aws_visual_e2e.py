@@ -14,7 +14,6 @@ import os
 import sys
 import time
 from datetime import datetime
-from pathlib import Path
 
 import boto3
 import cv2
@@ -71,7 +70,7 @@ def deploy_sagemaker_endpoint(sagemaker_client, account_id, role_arn):
         ExecutionRoleArn=role_arn,
         PrimaryContainer={"Image": image_uri, "Mode": "SingleModel"},
     )
-    print(f"[OK] Model created")
+    print("[OK] Model created")
     
     # Create endpoint config
     print(f"[*] Creating endpoint config: {endpoint_config_name}")
@@ -92,17 +91,17 @@ def deploy_sagemaker_endpoint(sagemaker_client, account_id, role_arn):
             "ClientConfig": {"MaxConcurrentInvocationsPerInstance": 1},
         },
     )
-    print(f"[OK] Endpoint config created")
+    print("[OK] Endpoint config created")
     
     # Create endpoint
     print(f"[*] Creating endpoint: {endpoint_name}")
     sagemaker_client.create_endpoint(
         EndpointName=endpoint_name, EndpointConfigName=endpoint_config_name
     )
-    print(f"[OK] Endpoint creation initiated")
+    print("[OK] Endpoint creation initiated")
     
     # Wait for InService
-    print(f"[*] Waiting for endpoint to be InService (3-5 minutes)...")
+    print("[*] Waiting for endpoint to be InService (3-5 minutes)...")
     start_wait = time.time()
     
     while True:
@@ -139,7 +138,7 @@ def upload_and_invoke_sagemaker(s3_client, runtime_client, endpoint_name, image_
     print(f"[OK] Uploaded to {input_uri}")
     
     # Invoke async endpoint
-    print(f"[*] Invoking SageMaker async endpoint...")
+    print("[*] Invoking SageMaker async endpoint...")
     start_invoke = time.time()
     
     response = runtime_client.invoke_endpoint_async(
@@ -155,7 +154,7 @@ def upload_and_invoke_sagemaker(s3_client, runtime_client, endpoint_name, image_
     
     # Poll for result
     output_key = output_location.replace(f"s3://{bucket}/", "")
-    print(f"[*] Polling for result (timeout 120s)...")
+    print("[*] Polling for result (timeout 120s)...")
     
     poll_start = time.time()
     max_wait = 120
@@ -167,7 +166,7 @@ def upload_and_invoke_sagemaker(s3_client, runtime_client, endpoint_name, image_
             total_time = time.time() - start_invoke
             
             print(f"[OK] Result received after {total_time:.1f}s")
-            print(f"\n=== VisionResult Summary ===")
+            print("\n=== VisionResult Summary ===")
             print(f"Status: {vision_result['status']}")
             print(f"Model: {vision_result['model_version']}")
             print(f"Images processed: {len(vision_result['images'])}")
@@ -178,7 +177,7 @@ def upload_and_invoke_sagemaker(s3_client, runtime_client, endpoint_name, image_
             print(f"Total detections: {total_detections}")
             
             if total_detections > 0:
-                print(f"\nDetected damage:")
+                print("\nDetected damage:")
                 for img in vision_result["images"]:
                     for det in img["detections"]:
                         print(
@@ -218,10 +217,10 @@ def invoke_lambda_scoring(lambda_client, vision_result):
         "vision_result": vision_result,
     }
     
-    print(f"[*] Invoking Lambda with high-mismatch claim...")
+    print("[*] Invoking Lambda with high-mismatch claim...")
     print(f"    Claim amount: ${payload['claim']['claimed_amount']:,.2f}")
-    print(f"    Report delay: 36 days")
-    print(f"    Police report: No")
+    print("    Report delay: 36 days")
+    print("    Police report: No")
     
     start_invoke = time.time()
     
@@ -242,25 +241,25 @@ def invoke_lambda_scoring(lambda_client, vision_result):
     scoring_result = json.loads(result_payload["body"])
     
     print(f"[OK] Lambda invocation completed in {invoke_time:.2f}s")
-    print(f"\n=== ScoringResult Summary ===")
+    print("\n=== ScoringResult Summary ===")
     print(f"Status: {scoring_result['status']}")
     print(f"Processing time: {scoring_result['processing_time_ms']}ms")
     
     if scoring_result.get("severity"):
         severity = scoring_result["severity"]
-        print(f"\nSeverity:")
+        print("\nSeverity:")
         print(f"  Level: {severity['level'].upper()}")
         print(f"  Score: {severity['score']:.3f} ({severity['score']*100:.1f}%)")
         print(f"  Confidence: {severity.get('confidence', 0):.3f}")
     
     if scoring_result.get("fraud"):
         fraud = scoring_result["fraud"]
-        print(f"\nFraud:")
+        print("\nFraud:")
         print(f"  Probability: {fraud['score']:.3f} ({fraud['score']*100:.1f}%)")
         print(f"  Confidence: {fraud.get('confidence', 0):.3f}")
         
         if fraud.get("risk_factors"):
-            print(f"\nTop SHAP Reason Codes:")
+            print("\nTop SHAP Reason Codes:")
             for i, reason in enumerate(fraud["risk_factors"][:5], 1):
                 print(f"  [{i}] {reason}")
     
@@ -391,21 +390,21 @@ def cleanup_sagemaker(sagemaker_client, endpoint_name, endpoint_config_name, mod
     try:
         print(f"[*] Deleting endpoint: {endpoint_name}")
         sagemaker_client.delete_endpoint(EndpointName=endpoint_name)
-        print(f"[OK] Endpoint deleted")
+        print("[OK] Endpoint deleted")
     except Exception as e:
         print(f"[WARN] Could not delete endpoint: {e}")
     
     try:
         print(f"[*] Deleting endpoint config: {endpoint_config_name}")
         sagemaker_client.delete_endpoint_config(EndpointConfigName=endpoint_config_name)
-        print(f"[OK] Endpoint config deleted")
+        print("[OK] Endpoint config deleted")
     except Exception as e:
         print(f"[WARN] Could not delete endpoint config: {e}")
     
     try:
         print(f"[*] Deleting model: {model_name}")
         sagemaker_client.delete_model(ModelName=model_name)
-        print(f"[OK] Model deleted")
+        print("[OK] Model deleted")
     except Exception as e:
         print(f"[WARN] Could not delete model: {e}")
     
@@ -421,7 +420,7 @@ def cleanup_sagemaker(sagemaker_client, endpoint_name, endpoint_config_name, mod
         if active_endpoints:
             print(f"[WARN] Active endpoints remaining: {active_endpoints}")
         else:
-            print(f"[OK] All endpoints cleaned up")
+            print("[OK] All endpoints cleaned up")
     except Exception as e:
         print(f"[WARN] Could not verify cleanup: {e}")
 
@@ -492,7 +491,7 @@ def main():
             print(f"\n[*] Opening {final_image}...")
             try:
                 os.startfile(final_image)
-                print(f"[OK] Image opened")
+                print("[OK] Image opened")
             except Exception as e:
                 print(f"[WARN] Could not open image: {e}")
         

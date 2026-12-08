@@ -1,8 +1,9 @@
 """Simple SageMaker deployment script without Unicode issues"""
-import boto3
-import time
 import json
+import time
 from pathlib import Path
+
+import boto3
 
 # Configuration
 REGION = "us-east-1"
@@ -30,10 +31,10 @@ def main():
                 "Mode": "SingleModel"
             }
         )
-        print(f"[OK] Model created")
+        print("[OK] Model created")
     except Exception as e:
         if "already existing" in str(e):
-            print(f"[OK] Model already exists, deleting and recreating...")
+            print("[OK] Model already exists, deleting and recreating...")
             sagemaker.delete_model(ModelName=MODEL_NAME)
             time.sleep(2)
             sagemaker.create_model(
@@ -44,7 +45,7 @@ def main():
                     "Mode": "SingleModel"
                 }
             )
-            print(f"[OK] Model recreated")
+            print("[OK] Model recreated")
         else:
             raise
     
@@ -68,10 +69,10 @@ def main():
                 }
             }
         )
-        print(f"[OK] Endpoint config created")
+        print("[OK] Endpoint config created")
     except Exception as e:
         if "already existing" in str(e):
-            print(f"[OK] Endpoint config already exists, deleting and recreating...")
+            print("[OK] Endpoint config already exists, deleting and recreating...")
             sagemaker.delete_endpoint_config(EndpointConfigName=ENDPOINT_CONFIG_NAME)
             time.sleep(2)
             sagemaker.create_endpoint_config(
@@ -92,7 +93,7 @@ def main():
                     }
                 }
             )
-            print(f"[OK] Endpoint config recreated")
+            print("[OK] Endpoint config recreated")
         else:
             raise
     
@@ -102,11 +103,11 @@ def main():
             EndpointName=ENDPOINT_NAME,
             EndpointConfigName=ENDPOINT_CONFIG_NAME
         )
-        print(f"[OK] Endpoint creation initiated")
+        print("[OK] Endpoint creation initiated")
     except sagemaker.exceptions.ResourceInUse:
-        print(f"[OK] Endpoint already exists")
+        print("[OK] Endpoint already exists")
     
-    print(f"\n[4] Waiting for endpoint to be InService (this may take 5-8 minutes)...")
+    print("\n[4] Waiting for endpoint to be InService (this may take 5-8 minutes)...")
     waiter = sagemaker.get_waiter("endpoint_in_service")
     start_wait = time.time()
     waiter.wait(
@@ -116,10 +117,10 @@ def main():
     wait_time = time.time() - start_wait
     print(f"[OK] Endpoint InService after {wait_time:.0f} seconds")
     
-    print(f"\n[5] Setup complete!")
+    print("\n[5] Setup complete!")
     print(f"    Endpoint: {ENDPOINT_NAME}")
     print(f"    Model: {MODEL_NAME}")
-    print(f"    Instance: ml.m5.large")
+    print("    Instance: ml.m5.large")
     print(f"    Output S3: s3://{S3_BUCKET}/async-inference/output/")
     
     # Test invocation
@@ -144,19 +145,19 @@ def main():
         )
         
         output_location = response["OutputLocation"]
-        print(f"[OK] Invocation submitted")
+        print("[OK] Invocation submitted")
         print(f"    Output will be at: {output_location}")
         
         # Poll for result
         output_key = output_location.replace(f"s3://{S3_BUCKET}/", "")
-        print(f"\n[7] Polling for result (timeout 120s)...")
+        print("\n[7] Polling for result (timeout 120s)...")
         for i in range(24):  # 24 * 5s = 120s
             try:
                 result = s3.get_object(Bucket=S3_BUCKET, Key=output_key)
                 result_json = json.loads(result["Body"].read())
                 invoke_time = time.time() - start_invoke
                 print(f"[OK] Result received after {invoke_time:.0f} seconds")
-                print(f"\nVisionResult Summary:")
+                print("\nVisionResult Summary:")
                 print(f"  Claim ID: {result_json.get('claim_id')}")
                 print(f"  Status: {result_json.get('status')}")
                 print(f"  Detections: {sum(len(img.get('detections', [])) for img in result_json.get('images', []))}")
@@ -167,7 +168,7 @@ def main():
                 time.sleep(5)
                 print(f"  ...waiting ({(i+1)*5}s elapsed)")
         else:
-            print(f"[WARN] Result not ready after 120s timeout")
+            print("[WARN] Result not ready after 120s timeout")
 
 if __name__ == "__main__":
     main()

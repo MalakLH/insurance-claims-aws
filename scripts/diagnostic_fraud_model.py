@@ -12,7 +12,6 @@ Checks:
 """
 
 import json
-import pickle
 import sys
 from pathlib import Path
 
@@ -84,7 +83,7 @@ def inspect_feature_alignment(pipeline, metadata):
                 try:
                     feature_names = preprocessor.get_feature_names_out()
                     print(f"\n[OK] Model expects {len(feature_names)} features after preprocessing:")
-                    print(f"\nFirst 20 features:")
+                    print("\nFirst 20 features:")
                     for i, name in enumerate(feature_names[:20], 1):
                         print(f"  {i:2d}. {name}")
                     
@@ -203,7 +202,7 @@ def analyze_validation_distribution(pipeline, metadata):
             return None
     
     # Predict on validation set
-    print(f"\n[*] Predicting fraud probabilities on validation set...")
+    print("\n[*] Predicting fraud probabilities on validation set...")
     
     try:
         # Get feature columns that model expects
@@ -225,7 +224,7 @@ def analyze_validation_distribution(pipeline, metadata):
         print(f"[OK] Generated {len(y_pred_proba)} predictions")
         
         # Statistics
-        print(f"\n=== Validation Set Fraud Probability Distribution ===")
+        print("\n=== Validation Set Fraud Probability Distribution ===")
         print(f"Min:    {np.min(y_pred_proba):.4f} ({np.min(y_pred_proba)*100:.2f}%)")
         print(f"P10:    {np.percentile(y_pred_proba, 10):.4f} ({np.percentile(y_pred_proba, 10)*100:.2f}%)")
         print(f"P25:    {np.percentile(y_pred_proba, 25):.4f} ({np.percentile(y_pred_proba, 25)*100:.2f}%)")
@@ -249,7 +248,7 @@ def analyze_validation_distribution(pipeline, metadata):
         from collections import Counter
         risk_counts = Counter(risk_levels)
         
-        print(f"\n=== Risk Level Distribution (assumed thresholds: <0.3=LOW, 0.3-0.7=MED, >=0.7=HIGH) ===")
+        print("\n=== Risk Level Distribution (assumed thresholds: <0.3=LOW, 0.3-0.7=MED, >=0.7=HIGH) ===")
         for level in ["LOW", "MEDIUM", "HIGH"]:
             count = risk_counts[level]
             pct = count / len(risk_levels) * 100
@@ -257,7 +256,7 @@ def analyze_validation_distribution(pipeline, metadata):
         
         # By fraud flag if available
         if "fraud_flag" in df_val.columns:
-            print(f"\n=== Fraud Probability by True Fraud Label ===")
+            print("\n=== Fraud Probability by True Fraud Label ===")
             
             fraud_true = y_pred_proba[df_val["fraud_flag"] == 1]
             fraud_false = y_pred_proba[df_val["fraud_flag"] == 0]
@@ -300,8 +299,6 @@ def test_multimodal_mismatch_scenarios():
     print("  4. Fraudulent + Mismatched Vision (High claim + Low severity) ← SHOULD BE HIGH FRAUD")
     
     # Import required contracts
-    from src.contracts.document import NormalizedClaimFields
-    from src.contracts.vision import VisionResult
     from src.scoring import service
     
     scenarios_results = []
@@ -346,7 +343,7 @@ def test_multimodal_mismatch_scenarios():
     print(f"Visual Severity: {result_1.severity.level.upper() if result_1.severity else 'N/A'} ({result_1.severity.score*100 if result_1.severity else 0:.1f}%)")
     print(f"Fraud Score: {result_1.fraud.score:.3f} ({result_1.fraud.score*100:.1f}%)")
     print(f"Confidence: {result_1.fraud.confidence:.3f}")
-    print(f"\nTop 5 SHAP Reason Codes:")
+    print("\nTop 5 SHAP Reason Codes:")
     for i, reason in enumerate(result_1.fraud.risk_factors[:5], 1):
         print(f"  [{i}] {reason}")
     
@@ -400,7 +397,7 @@ def test_multimodal_mismatch_scenarios():
     print(f"Fraud Score: {result_2.fraud_score:.3f} ({result_2.fraud_score*100:.1f}%)")
     print(f"Risk Level: {result_2.risk_level}")
     print(f"Confidence: {result_2.confidence:.3f}")
-    print(f"\nTop 5 SHAP Reason Codes:")
+    print("\nTop 5 SHAP Reason Codes:")
     for i, reason in enumerate(result_2.reason_codes[:5], 1):
         print(f"  [{i}] {reason}")
     
@@ -457,7 +454,7 @@ def test_multimodal_mismatch_scenarios():
     print(f"Fraud Score: {result_3.fraud_score:.3f} ({result_3.fraud_score*100:.1f}%)")
     print(f"Risk Level: {result_3.risk_level}")
     print(f"Confidence: {result_3.confidence:.3f}")
-    print(f"\nTop 5 SHAP Reason Codes:")
+    print("\nTop 5 SHAP Reason Codes:")
     for i, reason in enumerate(result_3.reason_codes[:5], 1):
         print(f"  [{i}] {reason}")
     
@@ -499,7 +496,7 @@ def test_multimodal_mismatch_scenarios():
     print(f"Fraud Score: {result_4.fraud_score:.3f} ({result_4.fraud_score*100:.1f}%)")
     print(f"Risk Level: {result_4.risk_level}")
     print(f"Confidence: {result_4.confidence:.3f}")
-    print(f"\nTop 5 SHAP Reason Codes:")
+    print("\nTop 5 SHAP Reason Codes:")
     for i, reason in enumerate(result_4.reason_codes[:5], 1):
         print(f"  [{i}] {reason}")
     
@@ -561,7 +558,7 @@ def main():
     print("[*] Loading fraud model artifacts...")
     try:
         pipeline, metadata = load_fraud_artifacts()
-        print(f"[OK] Loaded pipeline and metadata")
+        print("[OK] Loaded pipeline and metadata")
         print(f"     Model type: {metadata.get('model_type', 'unknown')}")
         print(f"     PR-AUC: {metadata.get('pr_auc', 'unknown')}")
         print(f"     ROC-AUC: {metadata.get('roc_auc', 'unknown')}")
@@ -570,13 +567,13 @@ def main():
         return
     
     # Step 1: Feature alignment
-    expected_features = inspect_feature_alignment(pipeline, metadata)
+    inspect_feature_alignment(pipeline, metadata)
     
     # Step 2: Risk thresholds
     inspect_risk_thresholds()
     
     # Step 3: Validation distribution
-    val_probs = analyze_validation_distribution(pipeline, metadata)
+    analyze_validation_distribution(pipeline, metadata)
     
     # Step 4: Multimodal mismatch test
     test_multimodal_mismatch_scenarios()
